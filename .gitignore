@@ -67,3 +67,5 @@ next-env.d.ts
 
 # keep the env template tracked
 !.env.example
+.vercel
+.env*

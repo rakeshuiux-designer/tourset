@@ -1,0 +1,10 @@
+.tools
+android
+.next
+node_modules
+prisma/dev.db
+prisma/dev.db-journal
+public/uploads
+.vercel
+.env
+.env.local
