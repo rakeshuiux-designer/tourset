@@ -14,7 +14,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
           <Link href="/admin" className="flex items-center gap-2">
-            <LogoMark className="h-8 w-8" />
+            <LogoMark className="h-7" />
             <span className="hidden text-base font-bold text-slate-900 sm:block">
               {settings.company_name}
             </span>

@@ -11,7 +11,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(226,35,26,0.5),transparent_55%),radial-gradient(circle_at_80%_80%,rgba(255,255,255,0.08),transparent_50%)]" />
         <div className="relative">
           <Link href="/" aria-label="Home">
-            <Logo markClassName="h-10 w-10" wordmarkClassName="text-white" />
+            <Logo className="h-10" variant="light" />
           </Link>
           <p className="mt-2 text-sm text-brand-100">{settings.tagline}</p>
         </div>

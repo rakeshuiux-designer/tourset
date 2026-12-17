@@ -14,7 +14,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
           <Link href="/" className="flex items-center gap-2">
-            <LogoMark className="h-8 w-8" />
+            <LogoMark className="h-7" />
             <span className="hidden text-base font-bold text-slate-900 sm:block">
               {settings.company_name}
             </span>

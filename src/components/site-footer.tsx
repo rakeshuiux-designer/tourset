@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getSettings } from "@/lib/settings";
+import { Logo } from "@/components/logo";
 
 export async function SiteFooter() {
   const settings = await getSettings();
@@ -8,7 +9,7 @@ export async function SiteFooter() {
     <footer className="mt-auto border-t border-slate-200 bg-slate-900 text-slate-300">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <p className="text-lg font-bold text-white">{settings.company_name}</p>
+          <Logo variant="light" className="h-8" />
           <p className="mt-2 text-sm text-slate-400">{settings.tagline}</p>
           <div className="mt-2 text-sm text-slate-400">
             <p>{settings.address}</p>
