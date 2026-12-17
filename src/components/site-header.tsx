@@ -1,21 +1,16 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
-import { getSettings } from "@/lib/settings";
+import { Logo } from "@/components/logo";
 import { logoutAction } from "@/app/(auth)/actions";
 
 export async function SiteHeader() {
-  const [user, settings] = await Promise.all([getCurrentUser(), getSettings()]);
+  const user = await getCurrentUser();
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-700 text-sm font-bold text-white">
-            {settings.company_name.slice(0, 1)}
-          </span>
-          <span className="text-lg font-bold tracking-tight text-slate-900">
-            {settings.company_name}
-          </span>
+        <Link href="/" aria-label="Home">
+          <Logo />
         </Link>
 
         <nav aria-label="Main" className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex">

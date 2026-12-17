@@ -10,7 +10,13 @@ export async function SiteFooter() {
         <div>
           <p className="text-lg font-bold text-white">{settings.company_name}</p>
           <p className="mt-2 text-sm text-slate-400">{settings.tagline}</p>
-          <p className="mt-4 text-sm text-slate-400">{settings.address}</p>
+          <div className="mt-2 text-sm text-slate-400">
+            <p>{settings.address}</p>
+            <p className="mt-2">
+              {settings.company_role} for {settings.agent_regions}
+            </p>
+            <p>Agent ID: {settings.agent_id}</p>
+          </div>
         </div>
         <div>
           <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Explore</p>
@@ -33,6 +39,11 @@ export async function SiteFooter() {
             <li>
               <Link href="/contact" className="hover:text-white">
                 Contact
+              </Link>
+            </li>
+            <li>
+              <Link href="/app" className="hover:text-white">
+                Android app
               </Link>
             </li>
           </ul>

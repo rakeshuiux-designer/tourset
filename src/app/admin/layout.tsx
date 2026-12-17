@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ExternalLink, LogOut } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { AdminNav } from "@/components/admin-nav";
+import { LogoMark } from "@/components/logo";
 import { logoutAction } from "@/app/(auth)/actions";
 import { getSettings } from "@/lib/settings";
 
@@ -13,9 +14,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
           <Link href="/admin" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-700 text-xs font-bold text-white">
-              {settings.company_name.slice(0, 1)}
-            </span>
+            <LogoMark className="h-8 w-8" />
             <span className="hidden text-base font-bold text-slate-900 sm:block">
               {settings.company_name}
             </span>

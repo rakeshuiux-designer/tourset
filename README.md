@@ -103,17 +103,19 @@ mobile/www/        placeholder web assets for the shell
 
 ## Deployment (GitHub + Vercel + PostgreSQL)
 
+Production: **https://tourset-dun.vercel.app** (project `tourset`, functions in Mumbai `bom1`).
+
 1. Create a PostgreSQL database (Supabase, Neon or similar) and copy its connection string.
-2. In `prisma/schema.prisma`, change `provider = "sqlite"` to `provider = "postgresql"`.
-3. Push the repository to GitHub and import it in Vercel.
-4. Set environment variables in Vercel: `DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL`, and `BLOB_READ_WRITE_TOKEN` if using uploads.
-5. Run migrations against production once:
+2. Set environment variables in Vercel: `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct, used for migrations), `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL`, and `BLOB_READ_WRITE_TOKEN` if using uploads.
+3. Apply migrations against production once:
    ```bash
    npx prisma migrate deploy
    ```
-6. Deploy. Vercel runs `npm run build` automatically.
-
-The included `postinstall` script runs `prisma generate` during the Vercel build.
+4. Seed the first admin account and settings:
+   ```bash
+   npx tsx prisma/seed-prod.ts
+   ```
+5. Deploy. Vercel runs `npm run build` automatically; `postinstall` runs `prisma generate`.
 
 ## Android app
 

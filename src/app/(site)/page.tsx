@@ -48,7 +48,7 @@ export default async function HomePage() {
         }}
       />
       <section className="relative overflow-hidden bg-brand-900 text-white">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_25%,rgba(20,164,139,0.5),transparent_50%),radial-gradient(circle_at_85%_70%,rgba(201,146,45,0.35),transparent_45%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_25%,rgba(226,35,26,0.45),transparent_50%),radial-gradient(circle_at_85%_70%,rgba(255,255,255,0.08),transparent_45%)]" />
         <div className="relative mx-auto max-w-6xl px-4 py-20 sm:py-28">
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-brand-100">
             <Sparkles size={14} aria-hidden /> {settings.tagline}
@@ -78,7 +78,7 @@ export default async function HomePage() {
                 className="w-full rounded-lg border-0 bg-white py-3 pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none"
               />
             </div>
-            <button type="submit" className="rounded-lg bg-gold px-6 py-3 text-sm font-semibold text-brand-900 transition hover:brightness-110">
+            <button type="submit" className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
               Search packages
             </button>
           </form>

@@ -28,10 +28,14 @@ async function main() {
 
   const settings: Record<string, string> = {
     company_name: "TourSet",
-    tagline: "Handcrafted tours across India",
-    phone: "+91 00000 00000",
-    email: "hello@example.com",
-    address: "Office address, City, State, India",
+    tagline: "Your trusted partner for domestic travel across India",
+    phone: "+91 94412 30700",
+    email: "rakesh.leadux@gmail.com",
+    address: "Dilsukhnagar, Hyderabad, Telangana 500060",
+    agent_id: "TS-RN-71",
+    agent_regions: "Telangana & Andhra Pradesh",
+    branch_head: "Rakesh A",
+    company_role: "Authorised Travel Agent",
     invoice_prefix: "INV",
     terms:
       "All bookings are subject to availability. Advance payment confirms the booking. Cancellation policy applies as per the quote sent.",

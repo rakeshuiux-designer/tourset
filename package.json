@@ -10,6 +10,8 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
+    "mobile:sync": "cap sync android",
+    "mobile:apk": "cd android && gradlew.bat assembleDebug",
     "postinstall": "prisma generate"
   },
   "prisma": {

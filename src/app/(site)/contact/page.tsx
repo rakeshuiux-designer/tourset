@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Mail, MapPin, MessageCircle, Phone, ShieldCheck } from "lucide-react";
 import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
@@ -48,6 +48,20 @@ export default async function ContactPage() {
               </span>
             </a>
           ))}
+          <div className="card flex items-start gap-4 p-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+              <ShieldCheck size={18} aria-hidden />
+            </span>
+            <span>
+              <span className="block text-xs text-slate-500">Authorised travel agent</span>
+              <span className="block text-sm font-semibold text-slate-900">
+                {settings.company_role} for {settings.agent_regions}
+              </span>
+              <span className="block text-xs text-slate-500">
+                Agent ID: {settings.agent_id} · Branch head: {settings.branch_head}
+              </span>
+            </span>
+          </div>
           <div className="card flex items-start gap-4 p-4">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
               <MapPin size={18} aria-hidden />

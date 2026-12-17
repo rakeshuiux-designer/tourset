@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getSettings } from "@/lib/settings";
+import { Logo } from "@/components/logo";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const settings = await getSettings();
@@ -7,10 +8,10 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="relative hidden flex-col justify-between overflow-hidden bg-brand-900 p-10 text-white lg:flex">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(20,164,139,0.45),transparent_55%),radial-gradient(circle_at_80%_80%,rgba(201,146,45,0.35),transparent_50%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(226,35,26,0.5),transparent_55%),radial-gradient(circle_at_80%_80%,rgba(255,255,255,0.08),transparent_50%)]" />
         <div className="relative">
-          <Link href="/" className="text-xl font-bold tracking-tight">
-            {settings.company_name}
+          <Link href="/" aria-label="Home">
+            <Logo markClassName="h-10 w-10" wordmarkClassName="text-white" />
           </Link>
           <p className="mt-2 text-sm text-brand-100">{settings.tagline}</p>
         </div>
@@ -30,8 +31,8 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
       <div className="flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-md">
           <div className="mb-8 text-center lg:hidden">
-            <Link href="/" className="text-xl font-bold text-brand-800">
-              {settings.company_name}
+            <Link href="/" className="inline-flex" aria-label="Home">
+              <Logo />
             </Link>
           </div>
           {children}

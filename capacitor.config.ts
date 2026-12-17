@@ -7,7 +7,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  */
 const config: CapacitorConfig = {
   appId: "com.tourismapp.customer",
-  appName: "Travel App",
+  appName: "TourSet",
   webDir: "mobile/www",
   server: {
     url: process.env.MOBILE_APP_URL ?? "https://tourset-dun.vercel.app",

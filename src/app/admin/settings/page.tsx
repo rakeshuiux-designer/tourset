@@ -59,6 +59,22 @@ export default async function AdminSettingsPage({
               <label htmlFor="gstin" className="label">GSTIN (printed on invoices)</label>
               <input id="gstin" name="gstin" defaultValue={settings.gstin} className="input" />
             </div>
+            <div>
+              <label htmlFor="agent_id" className="label">Travel agent ID</label>
+              <input id="agent_id" name="agent_id" defaultValue={settings.agent_id} className="input" />
+            </div>
+            <div>
+              <label htmlFor="agent_regions" className="label">Authorised regions</label>
+              <input id="agent_regions" name="agent_regions" defaultValue={settings.agent_regions} className="input" />
+            </div>
+            <div>
+              <label htmlFor="branch_head" className="label">Branch head</label>
+              <input id="branch_head" name="branch_head" defaultValue={settings.branch_head} className="input" />
+            </div>
+            <div>
+              <label htmlFor="company_role" className="label">Company role line</label>
+              <input id="company_role" name="company_role" defaultValue={settings.company_role} className="input" />
+            </div>
           </div>
         </section>
 
