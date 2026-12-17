@@ -9,9 +9,10 @@ Deploys are automatic: every push to `main` on GitHub deploys to Vercel at
 npx vercel deploy --prod
 ```
 
-Environment variables live in the Vercel project settings (`DATABASE_URL`,
-`DATABASE_URL_UNPOOLED`, `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL`,
-`BLOB_READ_WRITE_TOKEN`).
+Environment variables live in the Vercel project settings (`APP_DATABASE_URL`,
+`APP_DATABASE_URL_UNPOOLED`, `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL`,
+`BLOB_READ_WRITE_TOKEN`). The app deliberately uses the `APP_DATABASE_URL` names:
+a Neon integration can inject its own `DATABASE_URL` and would otherwise override ours.
 
 ## Android app
 

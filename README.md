@@ -49,7 +49,8 @@ Change these immediately in any real deployment.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | yes | SQLite file locally, PostgreSQL connection string in production |
+| `APP_DATABASE_URL` | yes | PostgreSQL pooled connection string used by the app at runtime |
+| `APP_DATABASE_URL_UNPOOLED` | migrations | Direct PostgreSQL connection used by Prisma migrations |
 | `AUTH_SECRET` | yes | Signs session cookies. Generate a long random value |
 | `NEXT_PUBLIC_SITE_URL` | recommended | Canonical site URL for SEO, sitemap and links |
 | `BLOB_READ_WRITE_TOKEN` | production uploads | Vercel Blob storage for images |
@@ -106,7 +107,7 @@ mobile/www/        placeholder web assets for the shell
 Production: **https://tourset-dun.vercel.app** (project `tourset`, functions in Mumbai `bom1`).
 
 1. Create a PostgreSQL database (Supabase, Neon or similar) and copy its connection string.
-2. Set environment variables in Vercel: `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct, used for migrations), `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL`, and `BLOB_READ_WRITE_TOKEN` if using uploads.
+2. Set environment variables in Vercel: `APP_DATABASE_URL` (pooled), `APP_DATABASE_URL_UNPOOLED` (direct, used for migrations), `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL`, and `BLOB_READ_WRITE_TOKEN` if using uploads.
 3. Apply migrations against production once:
    ```bash
    npx prisma migrate deploy
