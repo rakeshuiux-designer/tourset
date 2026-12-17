@@ -33,6 +33,8 @@ const packageSchema = z.object({
   durationNights: z.coerce.number().int().min(0).max(60),
   basePrice: z.coerce.number().int().min(0).max(100_000_000),
   priceNote: z.string().trim().max(200).optional(),
+  discountPercent: z.coerce.number().int().min(0).max(90).optional(),
+  route: z.string().trim().max(300).optional(),
   category: z.string().trim().max(60).optional(),
   coverImage: z.string().trim().max(500).optional(),
   seoTitle: z.string().trim().max(160).optional(),
@@ -75,6 +77,8 @@ export async function savePackageAction(
     durationNights: formData.get("durationNights"),
     basePrice: formData.get("basePrice") ?? 0,
     priceNote: formData.get("priceNote"),
+    discountPercent: formData.get("discountPercent") ?? 0,
+    route: formData.get("route"),
     category: formData.get("category"),
     coverImage: formData.get("coverImage"),
     seoTitle: formData.get("seoTitle"),
@@ -123,6 +127,13 @@ export async function savePackageAction(
     durationNights: data.durationNights,
     basePrice: data.basePrice,
     priceNote: emptyToNull(data.priceNote),
+    discountPercent: data.discountPercent ?? 0,
+    route: emptyToNull(data.route),
+    features: (() => {
+      const allowed = ["Meals", "Transfer", "Sightseeing", "Hotel"];
+      const selected = formData.getAll("features").map(String).filter((f) => allowed.includes(f));
+      return selected.length ? selected.join(",") : null;
+    })(),
     category: emptyToNull(data.category),
     coverImage: emptyToNull(coverImage),
     seoTitle: emptyToNull(data.seoTitle),

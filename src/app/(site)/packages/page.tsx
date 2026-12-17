@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { PackageCard } from "@/components/package-card";
+import { getSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -17,16 +18,18 @@ const PAGE_SIZE = 12;
 export default async function PackagesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; state?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; state?: string; category?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
   const state = params.state?.trim() ?? "";
+  const category = params.category?.trim() ?? "";
   const page = Math.max(1, Number(params.page) || 1);
 
   const where = {
     published: true,
     ...(state ? { state } : {}),
+    ...(category ? { category } : {}),
     ...(q
       ? {
           OR: [
@@ -39,7 +42,7 @@ export default async function PackagesPage({
       : {}),
   };
 
-  const [total, packages, stateGroups] = await Promise.all([
+  const [total, packages, stateGroups, categoryGroups, settings] = await Promise.all([
     prisma.package.count({ where }),
     prisma.package.findMany({
       where,
@@ -48,12 +51,18 @@ export default async function PackagesPage({
       take: PAGE_SIZE,
     }),
     prisma.package.groupBy({ by: ["state"], where: { published: true }, _count: { _all: true } }),
+    prisma.package.groupBy({
+      by: ["category"],
+      where: { published: true, category: { not: null } },
+      _count: { _all: true },
+    }),
+    getSettings(),
   ]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const buildHref = (overrides: Record<string, string | number | undefined>) => {
     const sp = new URLSearchParams();
-    const values = { q, state, page, ...overrides };
+    const values = { q, state, category, page, ...overrides };
     for (const [key, value] of Object.entries(values)) {
       if (value !== undefined && value !== "" && !(key === "page" && value === 1)) {
         sp.set(key, String(value));
@@ -83,6 +92,7 @@ export default async function PackagesPage({
         </div>
         <form action="/packages" className="flex w-full max-w-md gap-2">
           {state ? <input type="hidden" name="state" value={state} /> : null}
+          {category ? <input type="hidden" name="category" value={category} /> : null}
           <div className="relative flex-1">
             <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -127,6 +137,38 @@ export default async function PackagesPage({
         ))}
       </div>
 
+      {categoryGroups.length > 0 ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Link
+            href={buildHref({ category: "", page: 1 })}
+            className={cn(
+              "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+              category
+                ? "border-slate-300 bg-white text-slate-600 hover:border-brand-500"
+                : "border-brand-700 bg-brand-700 text-white",
+            )}
+          >
+            All types
+          </Link>
+          {categoryGroups.map((group) =>
+            group.category ? (
+              <Link
+                key={group.category}
+                href={buildHref({ category: group.category, page: 1 })}
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                  category === group.category
+                    ? "border-brand-700 bg-brand-700 text-white"
+                    : "border-slate-300 bg-white text-slate-600 hover:border-brand-500",
+                )}
+              >
+                {group.category} ({group._count._all})
+              </Link>
+            ) : null,
+          )}
+        </div>
+      ) : null}
+
       {packages.length === 0 ? (
         <div className="card mt-8 p-12 text-center">
           <p className="font-semibold text-slate-900">No packages found</p>
@@ -141,7 +183,7 @@ export default async function PackagesPage({
       ) : (
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {packages.map((pkg) => (
-            <PackageCard key={pkg.id} {...pkg} />
+            <PackageCard key={pkg.id} {...pkg} phone={settings.phone} />
           ))}
         </div>
       )}

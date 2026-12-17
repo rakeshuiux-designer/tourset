@@ -52,6 +52,9 @@ model Package {
   durationNights Int      @default(2)
   basePrice      Int      @default(0) // starting price per person in INR
   priceNote      String?
+  discountPercent Int?
+  route          String? // e.g. "Munnar(2N) → Thekkady(1N) → Alleppey(1N)"
+  features       String? // comma separated: Meals,Transfer,Sightseeing,Hotel
   category       String?
   featured       Boolean  @default(false)
   published      Boolean  @default(false)

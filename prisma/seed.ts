@@ -211,6 +211,7 @@ async function main() {
       data: {
         ...data,
         published: true,
+        features: "Meals,Transfer,Sightseeing,Hotel",
         createdById: admin.id,
         days: {
           create: days.map((day, index) => ({

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Search, ShieldCheck, Headset, MapPinned, Sparkles } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { PackageCard } from "@/components/package-card";
+import { TrustStrip } from "@/components/trust-strip";
 import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
@@ -91,6 +92,8 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <TrustStrip />
+
       <section className="mx-auto max-w-6xl px-4 py-14">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -111,7 +114,7 @@ export default async function HomePage() {
         ) : (
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {featured.map((pkg) => (
-              <PackageCard key={pkg.id} {...pkg} />
+              <PackageCard key={pkg.id} {...pkg} phone={settings.phone} />
             ))}
           </div>
         )}

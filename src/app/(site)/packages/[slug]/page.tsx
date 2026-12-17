@@ -5,7 +5,7 @@ import { cache } from "react";
 import { Check, Clock, MapPin, Phone, Star, X } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatINR, parseLines } from "@/lib/utils";
-import { PackageCard } from "@/components/package-card";
+import { PackageCard, FeatureIcons } from "@/components/package-card";
 import { getSettings } from "@/lib/settings";
 
 const getPackage = cache(async (slug: string) => {
@@ -132,6 +132,9 @@ export default async function PackageDetailPage({
 
           <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
             <span className="badge bg-brand-50 text-brand-700">{pkg.state}</span>
+            {pkg.discountPercent && pkg.discountPercent > 0 ? (
+              <span className="badge bg-amber-500 text-white">{pkg.discountPercent}% Off</span>
+            ) : null}
             <span className="flex items-center gap-1">
               <MapPin size={13} aria-hidden /> {pkg.location}
             </span>
@@ -148,6 +151,13 @@ export default async function PackageDetailPage({
 
           <h1 className="mt-2 text-3xl font-bold text-slate-900">{pkg.title}</h1>
           {pkg.summary ? <p className="mt-2 text-slate-600">{pkg.summary}</p> : null}
+          {pkg.route ? (
+            <p className="mt-2 text-sm text-slate-500">
+              <span className="font-medium text-slate-600">Route: </span>
+              <span className="text-brand-700">{pkg.route}</span>
+            </p>
+          ) : null}
+          <FeatureIcons features={pkg.features} className="mt-3 max-w-md" />
 
           {pkg.description ? (
             <section className="mt-8">
@@ -285,7 +295,7 @@ export default async function PackageDetailPage({
           <h2 className="text-xl font-bold text-slate-900">More in {pkg.state}</h2>
           <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {related.map((item) => (
-              <PackageCard key={item.id} {...item} />
+              <PackageCard key={item.id} {...item} phone={settings.phone} />
             ))}
           </div>
         </section>

@@ -30,6 +30,9 @@ export type PackageInput = {
   durationNights: number;
   basePrice: number;
   priceNote: string | null;
+  discountPercent: number | null;
+  route: string | null;
+  features: string | null;
   category: string | null;
   coverImage: string | null;
   seoTitle: string | null;
@@ -76,6 +79,9 @@ export function PackageForm({ pkg }: { pkg?: PackageInput }) {
   const [days, setDays] = useState<PackageDayInput[]>(
     pkg?.days?.length ? pkg.days : [emptyDay(0)],
   );
+  const selectedFeatures = (pkg?.features ?? "Meals,Transfer,Sightseeing,Hotel")
+    .split(",")
+    .map((feature) => feature.trim());
 
   function updateDay(index: number, patch: Partial<PackageDayInput>) {
     setDays((current) =>
@@ -228,6 +234,49 @@ export function PackageForm({ pkg }: { pkg?: PackageInput }) {
               className="input"
               placeholder="Twin sharing, taxes extra…"
             />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="route" className="label">
+              Route (shown on the package card)
+            </label>
+            <input
+              id="route"
+              name="route"
+              defaultValue={pkg?.route ?? ""}
+              className="input"
+              placeholder="Munnar(2N) → Thekkady(1N) → Alleppey(1N)"
+            />
+          </div>
+          <div>
+            <label htmlFor="discountPercent" className="label">
+              Discount % (badge on card)
+            </label>
+            <input
+              id="discountPercent"
+              name="discountPercent"
+              type="number"
+              min={0}
+              max={90}
+              defaultValue={pkg?.discountPercent ?? 0}
+              className="input"
+            />
+          </div>
+          <div>
+            <span className="label">Card features</span>
+            <div className="flex flex-wrap gap-4 pt-1 text-sm text-slate-700">
+              {["Meals", "Transfer", "Sightseeing", "Hotel"].map((feature) => (
+                <label key={feature} className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    name="features"
+                    value={feature}
+                    defaultChecked={selectedFeatures.includes(feature)}
+                    className="h-4 w-4"
+                  />
+                  {feature}
+                </label>
+              ))}
+            </div>
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="summary" className="label">
