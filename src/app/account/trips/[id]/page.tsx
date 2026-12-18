@@ -24,10 +24,65 @@ export default async function AccountTripDetailPage({
       },
       invoices: { orderBy: { issueDate: "desc" } },
       payments: { orderBy: { paidAt: "desc" } },
+      supplierAssignments: {
+        where: {
+          OR: [
+            { releaseHotel: true },
+            { releaseVehicle: true },
+            { releaseDriver: true },
+            { releaseGuide: true },
+          ],
+        },
+        select: {
+          id: true,
+          serviceType: true,
+          hotelName: true,
+          vehicleType: true,
+          driverName: true,
+          driverPhone: true,
+          guideName: true,
+          guidePhone: true,
+          pickupAt: true,
+          releaseHotel: true,
+          releaseVehicle: true,
+          releaseDriver: true,
+          releaseGuide: true,
+        },
+      },
     },
   });
 
   if (!booking) notFound();
+
+  // Strict visibility: unreleased information is dropped on the server
+  // and never reaches the HTML sent to the customer.
+  const arrangements = booking.supplierAssignments
+    .map((assignment) => {
+      const rows: { label: string; value: string }[] = [];
+      if (assignment.releaseHotel && assignment.hotelName) {
+        rows.push({ label: "Hotel", value: assignment.hotelName });
+      }
+      if (assignment.releaseVehicle && assignment.vehicleType) {
+        rows.push({ label: "Vehicle", value: assignment.vehicleType });
+      }
+      if (assignment.releaseDriver && (assignment.driverName || assignment.driverPhone)) {
+        rows.push({
+          label: "Driver",
+          value: [assignment.driverName, assignment.driverPhone].filter(Boolean).join(" · "),
+        });
+      }
+      if (assignment.releaseGuide && (assignment.guideName || assignment.guidePhone)) {
+        rows.push({
+          label: "Guide",
+          value: [assignment.guideName, assignment.guidePhone].filter(Boolean).join(" · "),
+        });
+      }
+      if (assignment.releaseVehicle && assignment.pickupAt) {
+        rows.push({ label: "Pickup", value: assignment.pickupAt });
+      }
+      return { id: assignment.id, serviceType: assignment.serviceType, rows };
+    })
+    .filter((assignment) => assignment.rows.length > 0);
 
   return (
     <div className="space-y-6">
@@ -67,6 +122,29 @@ export default async function AccountTripDetailPage({
           <p className="text-xl font-bold text-amber-700">{formatINR(booking.balanceAmount)}</p>
         </div>
       </div>
+
+      {arrangements.length > 0 ? (
+        <section className="card p-5">
+          <h2 className="font-semibold text-slate-900">Travel arrangements</h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {arrangements.map((arrangement) => (
+              <div key={arrangement.id} className="rounded-xl border border-slate-200 p-4">
+                <p className="text-sm font-semibold text-slate-900">
+                  {humanize(arrangement.serviceType)}
+                </p>
+                <dl className="mt-2 space-y-1 text-sm">
+                  {arrangement.rows.map((row) => (
+                    <div key={row.label} className="flex gap-2">
+                      <dt className="w-16 shrink-0 text-xs text-slate-500">{row.label}</dt>
+                      <dd className="text-slate-700">{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {booking.itinerary ? (
         <section className="card p-5">

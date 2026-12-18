@@ -13,7 +13,7 @@ export default async function AccountTripsPage() {
     where: { customerId: user.id },
     orderBy: { travelDate: "desc" },
     include: {
-      itinerary: { select: { id: true, title: true, versionName: true } },
+      itinerary: { select: { id: true, title: true, versionName: true, quotationRef: true } },
       invoices: { select: { id: true, number: true, status: true } },
     },
   });

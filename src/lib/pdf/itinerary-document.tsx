@@ -46,6 +46,7 @@ export type ItineraryPdfProps = {
   customer: { name: string; phone: string; email: string };
   meta: {
     reference: string;
+    quotationRef?: string | null;
     title: string;
     versionName: string;
     destination: string;
@@ -209,6 +210,9 @@ export function ItineraryDocument({
           <View>
             <Text style={styles.docTitle}>TRAVEL ITINERARY</Text>
             <Text style={styles.docMeta}>Ref: {meta.reference}</Text>
+            {meta.quotationRef ? (
+              <Text style={styles.docMeta}>Quote: {meta.quotationRef}</Text>
+            ) : null}
             <Text style={styles.docMeta}>Prepared: {formatDate(new Date().toISOString())}</Text>
             {meta.validUntil ? (
               <Text style={styles.docMeta}>Valid until: {formatDate(meta.validUntil)}</Text>

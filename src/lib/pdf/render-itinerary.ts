@@ -51,6 +51,7 @@ export async function renderItineraryPdf(itineraryId: string) {
       },
       meta: {
         reference: itinerary.enquiry.reference,
+        quotationRef: itinerary.quotationRef,
         title: itinerary.title,
         versionName: itinerary.versionName,
         destination: itinerary.enquiry.destination,

@@ -263,6 +263,7 @@ model Booking {
   complaints Complaint[]
   reviews   Review[]
   supplierDocuments SupplierDocument[]
+  supplierAssignments SupplierAssignment[]
 
   @@index([customerId])
   @@index([enquiryId])
@@ -361,6 +362,8 @@ model Vendor {
   quotations      SupplierQuotation[]
   documents       SupplierDocument[]
   itineraryItems  ItineraryItem[]
+  assignments     SupplierAssignment[] @relation("AssignmentVendor")
+  backupAssignments SupplierAssignment[] @relation("AssignmentBackupVendor")
 
   @@index([type])
   @@index([kind])
@@ -526,6 +529,7 @@ model SupplierDocument {
   id                  String   @id @default(cuid())
   vendorId            String?
   supplierQuotationId String?
+  supplierAssignmentId String?
   bookingId           String?
   type                String   @default("OTHER") // QUOTATION | CONFIRMATION | VOUCHER | INVOICE | OTHER
   fileName            String
@@ -538,11 +542,69 @@ model SupplierDocument {
 
   vendor            Vendor?            @relation(fields: [vendorId], references: [id], onDelete: SetNull)
   supplierQuotation SupplierQuotation? @relation(fields: [supplierQuotationId], references: [id], onDelete: SetNull)
+  supplierAssignment SupplierAssignment? @relation(fields: [supplierAssignmentId], references: [id], onDelete: SetNull)
   booking           Booking?           @relation(fields: [bookingId], references: [id], onDelete: SetNull)
 
   @@index([vendorId])
   @@index([supplierQuotationId])
+  @@index([supplierAssignmentId])
   @@index([bookingId])
+}
+
+model SupplierAssignment {
+  id            String   @id @default(cuid())
+  bookingId     String
+  vendorId      String?
+  backupVendorId String?
+  serviceType   String // HOTEL | VEHICLE | GUIDE | OPERATOR | OTHER
+  status        String   @default("AVAILABILITY_REQUESTED")
+  reference     String?
+  quotedRate    Int      @default(0)
+  confirmedRate Int      @default(0)
+  advancePaid   Int      @default(0)
+  balance       Int      @default(0)
+  confirmedAt   DateTime?
+  notes         String?
+  hotelName     String?
+  vehicleType   String?
+  driverName    String?
+  driverPhone   String?
+  guideName     String?
+  guidePhone    String?
+  pickupAt      String?
+  releaseHotel   Boolean @default(false)
+  releaseVehicle Boolean @default(false)
+  releaseDriver  Boolean @default(false)
+  releaseGuide   Boolean @default(false)
+  releasedAt     DateTime?
+  releasedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  booking      Booking            @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  vendor       Vendor?            @relation("AssignmentVendor", fields: [vendorId], references: [id], onDelete: SetNull)
+  backupVendor Vendor?            @relation("AssignmentBackupVendor", fields: [backupVendorId], references: [id], onDelete: SetNull)
+  payments     SupplierPayment[]
+  documents    SupplierDocument[]
+
+  @@index([bookingId])
+  @@index([vendorId])
+}
+
+model SupplierPayment {
+  id           String   @id @default(cuid())
+  assignmentId String
+  amount       Int
+  method       String   @default("BANK")
+  reference    String?
+  paidAt       DateTime @default(now())
+  notes        String?
+  recordedById String?
+  createdAt    DateTime @default(now())
+
+  assignment SupplierAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId])
 }
 
 model RateLimitEntry {
