@@ -28,6 +28,7 @@ export type BuilderItem = {
   quantity: number;
   cost: number;
   unitPrice: number;
+  coveredByRoom: boolean;
 };
 
 export type BuilderRoom = {
@@ -64,6 +65,8 @@ export type ItineraryInput = {
   adultRate: number;
   childAges: string | null;
   infants: number;
+  vehicleCount: number;
+  vehicleRate: number;
   roomLines: BuilderRoom[];
 };
 
@@ -129,6 +132,8 @@ export function ItineraryBuilder({
   const [discountAmount, setDiscountAmount] = useState(itinerary.discountAmount);
   const [taxPercent, setTaxPercent] = useState(itinerary.taxPercent);
   const [vehicleType, setVehicleType] = useState(itinerary.vehicleType ?? suggestedVehicle);
+  const [vehicleCount, setVehicleCount] = useState(itinerary.vehicleCount);
+  const [vehicleRate, setVehicleRate] = useState(itinerary.vehicleRate);
   const [adultRate, setAdultRate] = useState(itinerary.adultRate);
   const [childAges, setChildAges] = useState(itinerary.childAges ?? "");
   const [infants, setInfants] = useState(itinerary.infants);
@@ -146,13 +151,16 @@ export function ItineraryBuilder({
     rules: paxRules,
   });
   const mealWarning =
-    roomLines.some((room) => room.mealIncluded) && items.some((item) => item.type === "MEAL");
+    roomLines.some((room) => room.mealIncluded) &&
+    items.some((item) => item.type === "MEAL" && !item.coveredByRoom);
 
-  const itemsCost = items.reduce(
+  const costableItems = items.filter((item) => !item.coveredByRoom);
+  const itemsCost = costableItems.reduce(
     (sum, item) => sum + Math.round((item.quantity || 0) * (item.cost || 0)),
     0,
   );
-  const supplierCost = itemsCost + roomCost + paxCharges.total;
+  const vehicleCost = vehicleCount * vehicleRate;
+  const supplierCost = itemsCost + roomCost + paxCharges.total + vehicleCost;
   const marginAmount =
     marginType === "FIXED"
       ? Math.max(0, Math.round(marginValue))
@@ -199,6 +207,8 @@ export function ItineraryBuilder({
       <input type="hidden" name="discountAmount" value={discountAmount} />
       <input type="hidden" name="taxPercent" value={taxPercent} />
       <input type="hidden" name="vehicleType" value={vehicleType} />
+      <input type="hidden" name="vehicleCount" value={vehicleCount} />
+      <input type="hidden" name="vehicleRate" value={vehicleRate} />
       <input type="hidden" name="adultRate" value={adultRate} />
       <input type="hidden" name="childAges" value={childAges} />
       <input type="hidden" name="infants" value={infants} />
@@ -279,6 +289,34 @@ export function ItineraryBuilder({
             <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
               <Car size={12} aria-hidden /> Suggested: {suggestedVehicle}
             </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="vehicleCount" className="label">Vehicles</label>
+                <input
+                  id="vehicleCount"
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={vehicleCount}
+                  onChange={(event) => setVehicleCount(Math.max(1, Number(event.target.value) || 1))}
+                  className="input"
+                />
+              </div>
+              <div>
+                <label htmlFor="vehicleRate" className="label">Rate / vehicle (₹)</label>
+                <input
+                  id="vehicleRate"
+                  type="number"
+                  min={0}
+                  value={vehicleRate}
+                  onChange={(event) => setVehicleRate(Number(event.target.value) || 0)}
+                  className="input"
+                />
+              </div>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Vehicle cost: <strong>{formatINR(vehicleCost)}</strong> ({vehicleCount} × {formatINR(vehicleRate)})
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -347,6 +385,7 @@ export function ItineraryBuilder({
               <SummaryRow label="Hotels & services" value={itemsCost} />
               <SummaryRow label="Rooms" value={roomCost} />
               <SummaryRow label="Child / infant charges" value={paxCharges.total} />
+              <SummaryRow label={`Vehicles (${vehicleCount} × ${formatINR(vehicleRate)})`} value={vehicleCost} />
               <div className="border-t border-amber-200 pt-1">
                 <SummaryRow label="Supplier cost" value={supplierCost} strong />
               </div>
@@ -752,13 +791,26 @@ export function ItineraryBuilder({
                   <option key={type}>{type}</option>
                 ))}
               </select>
-              <input
-                value={item.description}
-                onChange={(event) => updateItem(index, { description: event.target.value })}
-                className="input py-1.5 text-xs"
-                placeholder="Hotel 4★ deluxe room, 3 nights"
-                aria-label="Item description"
-              />
+              <div className="flex flex-col gap-1">
+                <input
+                  value={item.description}
+                  onChange={(event) => updateItem(index, { description: event.target.value })}
+                  className="input py-1.5 text-xs"
+                  placeholder="Hotel 4★ deluxe room, 3 nights"
+                  aria-label="Item description"
+                />
+                {item.type === "MEAL" ? (
+                  <label className="flex items-center gap-1 text-[10px] text-slate-500">
+                    <input
+                      type="checkbox"
+                      checked={item.coveredByRoom}
+                      onChange={(event) => updateItem(index, { coveredByRoom: event.target.checked })}
+                      className="h-3 w-3"
+                    />
+                    Included in room rate (excluded from costing)
+                  </label>
+                ) : null}
+              </div>
               <input
                 type="number"
                 min={1}
@@ -810,7 +862,7 @@ export function ItineraryBuilder({
           onClick={() =>
             setItems((current) => [
               ...current,
-              { type: "HOTEL", description: "", quantity: 1, cost: 0, unitPrice: 0 },
+              { type: "HOTEL", description: "", quantity: 1, cost: 0, unitPrice: 0, coveredByRoom: false },
             ])
           }
           className="btn-outline mt-3 px-3 py-2 text-xs"

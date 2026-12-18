@@ -18,6 +18,16 @@ async function loadOwned(id: string, userId: string) {
       enquiry: { select: { customerId: true, travelDate: true, reference: true } },
       days: { orderBy: { dayNumber: "asc" } },
       items: { orderBy: { id: "asc" } },
+      roomLines: {
+        select: {
+          roomType: true,
+          occupancy: true,
+          rooms: true,
+          nights: true,
+          mealPlan: true,
+          mealIncluded: true,
+        },
+      },
       versions: { orderBy: { version: "desc" }, take: 1 },
     },
   });
@@ -46,6 +56,8 @@ export async function acceptQuotationAction(formData: FormData) {
 
   const seasons = await prisma.seasonSurcharge.findMany({ where: { active: true } });
   const seasonPercent = seasonSurchargePercentFor(quotation.enquiry.travelDate, seasons);
+  const extraSupplierCost =
+    quotation.roomCost + quotation.paxCost + quotation.vehicleCount * quotation.vehicleRate;
   const verified = calculateCosting(
     quotation.items.map((item) => ({
       quantity: item.quantity,
@@ -58,6 +70,7 @@ export async function acceptQuotationAction(formData: FormData) {
       discountAmount: quotation.discountAmount,
       taxPercent: quotation.taxPercent,
       seasonSurchargePercent: seasonPercent,
+      extraSupplierCost,
     },
   );
 

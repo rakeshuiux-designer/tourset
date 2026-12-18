@@ -35,16 +35,16 @@ export async function updateEnquiryStatusAction(formData: FormData) {
 const daySchema = z.object({
   dayNumber: z.number().int().min(1),
   title: z.string().trim().min(1),
-  description: z.string().trim().optional(),
+  description: z.string().trim().nullish(),
   breakfast: z.boolean().default(false),
   lunch: z.boolean().default(false),
   dinner: z.boolean().default(false),
-  hotelName: z.string().trim().optional(),
-  hotelCategory: z.string().trim().optional(),
-  vehicle: z.string().trim().optional(),
-  guide: z.string().trim().optional(),
-  places: z.string().trim().optional(),
-  overnightStay: z.string().trim().optional(),
+  hotelName: z.string().trim().nullish(),
+  hotelCategory: z.string().trim().nullish(),
+  vehicle: z.string().trim().nullish(),
+  guide: z.string().trim().nullish(),
+  places: z.string().trim().nullish(),
+  overnightStay: z.string().trim().nullish(),
 });
 
 const itemSchema = z.object({
@@ -53,6 +53,7 @@ const itemSchema = z.object({
   quantity: z.number().int().min(1),
   cost: z.number().min(0).default(0),
   unitPrice: z.number().min(0),
+  coveredByRoom: z.boolean().default(false),
 });
 
 const itinerarySchema = z.object({
@@ -69,19 +70,21 @@ const itinerarySchema = z.object({
   adultRate: z.coerce.number().min(0).max(100_000_000).default(0),
   childAges: z.string().trim().max(200).optional(),
   infants: z.coerce.number().int().min(0).max(20).default(0),
+  vehicleCount: z.coerce.number().int().min(1).max(50).default(1),
+  vehicleRate: z.coerce.number().min(0).max(100_000_000).default(0),
 });
 
 const roomSchema = z.object({
   roomType: z.string().trim().min(1),
-  occupancy: z.string().trim().optional(),
+  occupancy: z.string().trim().nullish(),
   rooms: z.number().int().min(1),
   nights: z.number().int().min(1),
   ratePerNight: z.number().min(0),
   extraBeds: z.number().int().min(0).default(0),
   extraBedRate: z.number().min(0).default(0),
-  mealPlan: z.string().trim().optional(),
+  mealPlan: z.string().trim().nullish(),
   mealIncluded: z.boolean().default(false),
-  notes: z.string().trim().optional(),
+  notes: z.string().trim().nullish(),
 });
 
 const VERSION_NAMES = ["Budget", "Standard", "Premium", "Luxury", "Custom"];
@@ -157,6 +160,7 @@ export async function createItineraryAction(formData: FormData) {
       paxChildren: enquiry.children,
       rooms: enquiry.rooms,
       vehicleType: suggestion.label,
+      vehicleCount: suggestion.count,
       marginType: "PERCENT",
       marginValue: 20,
       days: {
@@ -208,6 +212,8 @@ export async function saveItineraryAction(
     adultRate: formData.get("adultRate") ?? 0,
     childAges: formData.get("childAges"),
     infants: formData.get("infants") ?? 0,
+    vehicleCount: formData.get("vehicleCount") ?? 1,
+    vehicleRate: formData.get("vehicleRate") ?? 0,
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Please check the form" };
@@ -244,9 +250,13 @@ export async function saveItineraryAction(
     infants: parsed.data.infants,
     rules: paxRules,
   });
-  const extraSupplierCost = roomCost + paxCharges.total;
+  const extraSupplierCost =
+    roomCost + paxCharges.total + parsed.data.vehicleCount * parsed.data.vehicleRate;
 
-  const costing = calculateCosting(items, {
+  // Meals already covered by a room rate are excluded from costing.
+  const costableItems = items.filter((item) => !item.coveredByRoom);
+
+  const costing = calculateCosting(costableItems, {
     marginType: parsed.data.marginType,
     marginValue: parsed.data.marginValue,
     discountAmount: parsed.data.discountAmount,
@@ -279,6 +289,8 @@ export async function saveItineraryAction(
       paxCost: paxCharges.total,
       childAges: emptyToNull(parsed.data.childAges),
       infants: parsed.data.infants,
+      vehicleCount: parsed.data.vehicleCount,
+      vehicleRate: parsed.data.vehicleRate,
       roomLines: {
         deleteMany: {},
         create: roomLines.map((room) => ({
@@ -320,6 +332,7 @@ export async function saveItineraryAction(
           cost: Math.round(item.cost),
           unitPrice: Math.round(item.unitPrice),
           amount: Math.round(item.quantity * item.unitPrice),
+          coveredByRoom: item.coveredByRoom,
         })),
       },
     },
@@ -424,6 +437,16 @@ export async function sendQuotationAction(formData: FormData) {
       days: { orderBy: { dayNumber: "asc" } },
       items: { orderBy: { id: "asc" } },
       versions: { orderBy: { version: "desc" }, take: 1 },
+      roomLines: {
+        select: {
+          roomType: true,
+          occupancy: true,
+          rooms: true,
+          nights: true,
+          mealPlan: true,
+          mealIncluded: true,
+        },
+      },
     },
   });
 

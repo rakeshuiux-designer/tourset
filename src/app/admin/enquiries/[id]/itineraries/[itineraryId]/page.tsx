@@ -318,6 +318,8 @@ export default async function ItineraryBuilderPage({
           discountAmount: itinerary.discountAmount,
           taxPercent: itinerary.taxPercent,
           vehicleType: itinerary.vehicleType,
+          vehicleCount: itinerary.vehicleCount,
+          vehicleRate: itinerary.vehicleRate,
           paxAdults: itinerary.paxAdults,
           paxChildren: itinerary.paxChildren,
           rooms: itinerary.rooms,
@@ -356,6 +358,7 @@ export default async function ItineraryBuilderPage({
             quantity: item.quantity,
             cost: item.cost,
             unitPrice: item.unitPrice,
+            coveredByRoom: item.coveredByRoom,
           })),
         }}
         vehicleOptions={vehicleOptions}

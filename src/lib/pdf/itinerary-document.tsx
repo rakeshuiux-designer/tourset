@@ -44,6 +44,14 @@ export type ItineraryPdfProps = {
     upiId?: string;
   };
   customer: { name: string; phone: string; email: string };
+  rooms?: {
+    roomType: string;
+    occupancy?: string | null;
+    rooms: number;
+    nights: number;
+    mealPlan?: string | null;
+    mealIncluded: boolean;
+  }[];
   meta: {
     reference: string;
     quotationRef?: string | null;
@@ -194,6 +202,7 @@ export function ItineraryDocument({
   items,
   terms,
   upiQr,
+  rooms,
 }: ItineraryPdfProps): ReactElement<DocumentProps> {
   return (
     <Document title={`Itinerary ${meta.reference}`} author={company.name} subject={meta.title}>
@@ -244,9 +253,24 @@ export function ItineraryDocument({
           </View>
         </View>
 
+        {rooms && rooms.length > 0 ? (
+          <View style={styles.section} wrap={false}>
+            <Text style={styles.sectionTitle}>Stay & travellers</Text>
+            <Text style={styles.value}>
+              {meta.pax} · {rooms.reduce((sum, room) => sum + room.rooms, 0)} room(s)
+            </Text>
+            {rooms.map((room, index) => (
+              <Text key={index} style={styles.dayDesc}>
+                • {room.rooms} × {room.roomType} · {room.nights} night{room.nights === 1 ? "" : "s"}
+                {room.occupancy ? ` · ${room.occupancy} occupancy` : ""}
+                {room.mealPlan ? ` · Meal plan ${room.mealPlan}${room.mealIncluded ? " (included)" : ""}` : ""}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Day-wise itinerary</Text>
-          {days.map((day) => {
+          <Text style={styles.sectionTitle}>Day-wise itinerary</Text>          {days.map((day) => {
             const meals = [
               day.breakfast ? "Breakfast" : null,
               day.lunch ? "Lunch" : null,

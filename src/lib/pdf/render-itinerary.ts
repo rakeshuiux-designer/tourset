@@ -15,6 +15,16 @@ export async function renderItineraryPdf(itineraryId: string) {
         enquiry: true,
         days: { orderBy: { dayNumber: "asc" } },
         items: { orderBy: { id: "asc" } },
+        roomLines: {
+          select: {
+            roomType: true,
+            occupancy: true,
+            rooms: true,
+            nights: true,
+            mealPlan: true,
+            mealIncluded: true,
+          },
+        },
       },
     }),
     getSettings(),
@@ -83,6 +93,7 @@ export async function renderItineraryPdf(itineraryId: string) {
       })),
       terms: itinerary.terms ?? settings.terms,
       upiQr,
+      rooms: itinerary.roomLines,
     }) as unknown as React.ReactElement<DocumentProps>,
   );
 

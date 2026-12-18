@@ -39,6 +39,15 @@ export type SnapshotSource = {
     unitPrice: number;
     amount: number;
   }[];
+  roomLines?: {
+    roomType: string;
+    occupancy: string | null;
+    rooms: number;
+    nights: number;
+    mealPlan: string | null;
+    mealIncluded: boolean;
+  }[];
+  infants?: number;
 };
 
 export function buildQuotationSnapshot(
@@ -79,6 +88,17 @@ export function buildQuotationSnapshot(
       taxPercent: itinerary.taxPercent,
       taxAmount: itinerary.taxAmount,
       discountAmount: itinerary.discountAmount,
+    },
+    stay: {
+      infants: itinerary.infants ?? 0,
+      roomLines: (itinerary.roomLines ?? []).map((room) => ({
+        roomType: room.roomType,
+        occupancy: room.occupancy,
+        rooms: room.rooms,
+        nights: room.nights,
+        mealPlan: room.mealPlan,
+        mealIncluded: room.mealIncluded,
+      })),
     },
     terms: itinerary.terms,
     ...extra,

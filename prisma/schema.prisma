@@ -172,6 +172,8 @@ model Itinerary {
   adultRate    Int       @default(0)
   roomCost     Int       @default(0)
   paxCost      Int       @default(0)
+  vehicleCount Int       @default(1)
+  vehicleRate  Int       @default(0)
   childAges    String?
   infants      Int       @default(0)
   customerStatus String  @default("PENDING") // PENDING | ACCEPTED | REJECTED | MODIFICATION_REQUESTED | COUNTEROFFERED
@@ -210,6 +212,7 @@ model ItineraryItem {
   amount      Int    @default(0)
   vendorId       String?
   supplierRateId String?
+  coveredByRoom  Boolean @default(false)
 
   itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
   vendor    Vendor?       @relation(fields: [vendorId], references: [id], onDelete: SetNull)
