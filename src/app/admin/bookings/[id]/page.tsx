@@ -266,7 +266,7 @@ export default async function AdminBookingDetailPage({
                         <div className="grid gap-2 sm:grid-cols-3">
                           <div>
                             <label className="label">Status</label>
-                            <select name="status" defaultValue={assignment.status} className="input">
+                            <select name="status" key={assignment.status} defaultValue={assignment.status} className="input">
                               {ASSIGNMENT_STATUSES.map((value) => (
                                 <option key={value} value={value}>{humanize(value)}</option>
                               ))}
@@ -313,7 +313,10 @@ export default async function AdminBookingDetailPage({
                           <label className="label">Notes</label>
                           <input name="notes" defaultValue={assignment.notes ?? ""} className="input" />
                         </div>
-                        <fieldset className="rounded-lg border border-slate-200 bg-white p-2">
+                        <fieldset
+                          key={`${assignment.releaseHotel}-${assignment.releaseVehicle}-${assignment.releaseDriver}-${assignment.releaseGuide}`}
+                          className="rounded-lg border border-slate-200 bg-white p-2"
+                        >
                           <legend className="px-1 text-xs font-medium text-slate-600">
                             Release to customer - only ticked information is shown
                           </legend>
