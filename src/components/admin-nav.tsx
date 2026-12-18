@@ -14,6 +14,7 @@ import {
   Settings,
   Star,
   Users,
+  UsersRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -28,11 +29,13 @@ const items = [
   { href: "/admin/vendors", label: "Vendors", icon: Building2 },
   { href: "/admin/complaints", label: "Complaints", icon: MessageSquareWarning },
   { href: "/admin/reviews", label: "Reviews", icon: Star },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
+  { href: "/admin/team", label: "Team", icon: UsersRound, adminOnly: true },
+  { href: "/admin/settings", label: "Settings", icon: Settings, adminOnly: true },
 ];
 
-export function AdminNav({ compact = false }: { compact?: boolean }) {
+export function AdminNav({ compact = false, isAdmin = false }: { compact?: boolean; isAdmin?: boolean }) {
   const pathname = usePathname();
+  const visible = items.filter((item) => !item.adminOnly || isAdmin);
 
   return (
     <nav
@@ -41,7 +44,7 @@ export function AdminNav({ compact = false }: { compact?: boolean }) {
         compact ? "flex gap-1 overflow-x-auto pb-1" : "space-y-1",
       )}
     >
-      {items.map(({ href, label, icon: Icon }) => {
+      {visible.map(({ href, label, icon: Icon }) => {
         const active = href === "/admin" ? pathname === href : pathname.startsWith(href);
         return (
           <Link

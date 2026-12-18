@@ -76,7 +76,7 @@ export async function requireUser(nextPath = "/account") {
 export async function requireStaff(nextPath = "/admin") {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
-  if (user.role !== "ADMIN" && user.role !== "STAFF") redirect("/account");
+  if (user.role === "CUSTOMER") redirect("/account");
   return user;
 }
 
@@ -88,5 +88,5 @@ export async function requireAdmin(nextPath = "/admin") {
 }
 
 export function isStaffRole(role: string) {
-  return role === "ADMIN" || role === "STAFF";
+  return role !== "CUSTOMER";
 }

@@ -12,6 +12,10 @@ export type PackageDayInput = {
   description?: string | null;
   meals?: string | null;
   hotelCategory?: string | null;
+  hotelName?: string | null;
+  transfer?: string | null;
+  places?: string | null;
+  nightStay?: string | null;
   activities?: string | null;
 };
 
@@ -33,6 +37,10 @@ export type PackageInput = {
   discountPercent: number | null;
   route: string | null;
   features: string | null;
+  themes: string | null;
+  packageType: string;
+  hotelCategory: string | null;
+  flightIncluded: boolean;
   category: string | null;
   coverImage: string | null;
   seoTitle: string | null;
@@ -70,6 +78,10 @@ function emptyDay(index: number): PackageDayInput {
     description: "",
     meals: "Breakfast, Dinner",
     hotelCategory: "",
+    hotelName: "",
+    transfer: "",
+    places: "",
+    nightStay: "",
     activities: "",
   };
 }
@@ -278,6 +290,49 @@ export function PackageForm({ pkg }: { pkg?: PackageInput }) {
               ))}
             </div>
           </div>
+          <div>
+            <label htmlFor="hotelCategory" className="label">
+              Hotel category
+            </label>
+            <select
+              id="hotelCategory"
+              name="hotelCategory"
+              defaultValue={pkg?.hotelCategory ?? ""}
+              className="input"
+            >
+              <option value="">Not specified</option>
+              <option value="3">3 Star</option>
+              <option value="4">4 Star</option>
+              <option value="5">5 Star</option>
+              <option value="MIXED">Mixed categories</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="packageType" className="label">
+              Package type
+            </label>
+            <select
+              id="packageType"
+              name="packageType"
+              defaultValue={pkg?.packageType ?? "FIT"}
+              className="input"
+            >
+              <option value="FIT">Individual / customisable</option>
+              <option value="GROUP">Group package</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="themes" className="label">
+              Themes (comma separated)
+            </label>
+            <input
+              id="themes"
+              name="themes"
+              defaultValue={pkg?.themes ?? ""}
+              className="input"
+              placeholder="Honeymoon, Family, Adventure"
+            />
+          </div>
           <div className="sm:col-span-2">
             <label htmlFor="summary" className="label">
               Short summary
@@ -341,6 +396,15 @@ export function PackageForm({ pkg }: { pkg?: PackageInput }) {
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" name="published" defaultChecked={pkg?.published} className="h-4 w-4" />
             Published (visible on website)
+          </label>
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              name="flightIncluded"
+              defaultChecked={pkg?.flightIncluded}
+              className="h-4 w-4"
+            />
+            Flight included
           </label>
         </div>
       </section>
@@ -420,6 +484,42 @@ export function PackageForm({ pkg }: { pkg?: PackageInput }) {
                     onChange={(event) => updateDay(index, { hotelCategory: event.target.value })}
                     className="input"
                     placeholder="4 Star or similar"
+                  />
+                </div>
+                <div>
+                  <label className="label">Hotel name</label>
+                  <input
+                    value={day.hotelName ?? ""}
+                    onChange={(event) => updateDay(index, { hotelName: event.target.value })}
+                    className="input"
+                    placeholder="Hotel name"
+                  />
+                </div>
+                <div>
+                  <label className="label">Transfer / vehicle</label>
+                  <input
+                    value={day.transfer ?? ""}
+                    onChange={(event) => updateDay(index, { transfer: event.target.value })}
+                    className="input"
+                    placeholder="Private AC sedan"
+                  />
+                </div>
+                <div>
+                  <label className="label">Night stay at</label>
+                  <input
+                    value={day.nightStay ?? ""}
+                    onChange={(event) => updateDay(index, { nightStay: event.target.value })}
+                    className="input"
+                    placeholder="Srinagar"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="label">Places covered</label>
+                  <input
+                    value={day.places ?? ""}
+                    onChange={(event) => updateDay(index, { places: event.target.value })}
+                    className="input"
+                    placeholder="Dal Lake, Mughal gardens, Shankaracharya Temple"
                   />
                 </div>
                 <div className="sm:col-span-2">

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { Check, Clock, MapPin, Phone, Star, X } from "lucide-react";
+import { Check, Clock, MapPin, Phone, Star, X, Hotel, Car, BedDouble, Utensils } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatINR, parseLines } from "@/lib/utils";
 import { PackageCard, FeatureIcons } from "@/components/package-card";
@@ -159,6 +159,26 @@ export default async function PackageDetailPage({
           ) : null}
           <FeatureIcons features={pkg.features} className="mt-3 max-w-md" />
 
+          <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-600">
+            {pkg.hotelCategory ? (
+              <span className="badge bg-slate-100">
+                <Hotel size={12} className="mr-1" aria-hidden />
+                {pkg.hotelCategory === "MIXED" ? "Mixed hotels" : `${pkg.hotelCategory} Star hotels`}
+              </span>
+            ) : null}
+            {pkg.packageType === "GROUP" ? <span className="badge bg-slate-100">Group package</span> : null}
+            {pkg.flightIncluded ? <span className="badge bg-slate-100">Flight included</span> : null}
+            {(pkg.themes ?? "")
+              .split(",")
+              .map((theme) => theme.trim())
+              .filter(Boolean)
+              .map((theme) => (
+                <span key={theme} className="badge bg-slate-100">
+                  {theme}
+                </span>
+              ))}
+          </div>
+
           {pkg.description ? (
             <section className="mt-8">
               <h2 className="text-lg font-semibold text-slate-900">Overview</h2>
@@ -195,13 +215,62 @@ export default async function PackageDetailPage({
                     </summary>
                     <div className="border-t border-slate-100 px-4 py-3 text-sm text-slate-600">
                       {day.description ? <p className="whitespace-pre-line">{day.description}</p> : null}
-                      <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500">
-                        {day.meals ? <span className="badge bg-slate-100">Meals: {day.meals}</span> : null}
-                        {day.hotelCategory ? (
-                          <span className="badge bg-slate-100">Stay: {day.hotelCategory}</span>
+                      <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                        {day.hotelName || day.hotelCategory ? (
+                          <div className="flex items-start gap-1.5">
+                            <Hotel size={13} className="mt-0.5 shrink-0 text-brand-600" aria-hidden />
+                            <span>
+                              <span className="font-medium text-slate-700">Stay: </span>
+                              {[day.hotelName, day.hotelCategory].filter(Boolean).join(" · ")}
+                            </span>
+                          </div>
                         ) : null}
-                        {day.activities ? <span className="badge bg-slate-100">{day.activities}</span> : null}
-                      </div>
+                        {day.transfer ? (
+                          <div className="flex items-start gap-1.5">
+                            <Car size={13} className="mt-0.5 shrink-0 text-brand-600" aria-hidden />
+                            <span>
+                              <span className="font-medium text-slate-700">Transfer: </span>
+                              {day.transfer}
+                            </span>
+                          </div>
+                        ) : null}
+                        {day.meals ? (
+                          <div className="flex items-start gap-1.5">
+                            <Utensils size={13} className="mt-0.5 shrink-0 text-brand-600" aria-hidden />
+                            <span>
+                              <span className="font-medium text-slate-700">Meals: </span>
+                              {day.meals}
+                            </span>
+                          </div>
+                        ) : null}
+                        {day.nightStay ? (
+                          <div className="flex items-start gap-1.5">
+                            <BedDouble size={13} className="mt-0.5 shrink-0 text-brand-600" aria-hidden />
+                            <span>
+                              <span className="font-medium text-slate-700">Night stay: </span>
+                              {day.nightStay}
+                            </span>
+                          </div>
+                        ) : null}
+                        {day.places ? (
+                          <div className="flex items-start gap-1.5 sm:col-span-2">
+                            <MapPin size={13} className="mt-0.5 shrink-0 text-brand-600" aria-hidden />
+                            <span>
+                              <span className="font-medium text-slate-700">Places covered: </span>
+                              {day.places}
+                            </span>
+                          </div>
+                        ) : null}
+                        {day.activities ? (
+                          <div className="flex items-start gap-1.5 sm:col-span-2">
+                            <Check size={13} className="mt-0.5 shrink-0 text-brand-600" aria-hidden />
+                            <span>
+                              <span className="font-medium text-slate-700">Activities: </span>
+                              {day.activities}
+                            </span>
+                          </div>
+                        ) : null}
+                      </dl>
                     </div>
                   </details>
                 ))}
@@ -272,11 +341,23 @@ export default async function PackageDetailPage({
               ) : null}
             </p>
             {pkg.priceNote ? <p className="mt-1 text-xs text-slate-500">{pkg.priceNote}</p> : null}
+            {pkg.basePrice > 0 ? (
+              <p className="mt-2 text-xs text-slate-500">
+                Indicative total for 2 adults:{" "}
+                <strong className="text-slate-700">{formatINR(pkg.basePrice * 2)}</strong> (before taxes)
+              </p>
+            ) : null}
             <p className="mt-2 text-xs text-slate-500">
               Final price depends on hotel category, meal plan, vehicle and group size.
             </p>
             <Link href={`/enquiry?package=${pkg.slug}`} className="btn-primary mt-4 w-full">
-              Get a custom quote
+              Enquire now
+            </Link>
+            <Link
+              href={`/enquiry?package=${pkg.slug}&mode=customize`}
+              className="btn-outline mt-2 w-full"
+            >
+              Customize & negotiate
             </Link>
             <a href={`tel:${settings.phone.replace(/\s+/g, "")}`} className="btn-outline mt-2 w-full">
               <Phone size={15} aria-hidden /> {settings.phone}

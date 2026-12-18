@@ -12,9 +12,10 @@ export const metadata: Metadata = {
 export default async function EnquiryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ package?: string; destination?: string }>;
+  searchParams: Promise<{ package?: string; destination?: string; mode?: string }>;
 }) {
   const params = await searchParams;
+  const customize = params.mode === "customize";
   const [packages, selected] = await Promise.all([
     prisma.package.findMany({
       where: { published: true },
@@ -37,11 +38,24 @@ export default async function EnquiryPage({
         needed to get a quote.
       </p>
 
+      {customize ? (
+        <div className="mt-4 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800">
+          You are customising a package. Tell us what to change - hotel category, vehicle, dates,
+          number of travellers, meals, extra sightseeing, extra nights or pickup location - and our
+          team will send a revised plan and price.
+        </div>
+      ) : null}
+
       <div className="card mt-6 p-5 sm:p-8">
         <EnquiryForm
           packages={packages}
           defaultPackageId={selected?.id}
           defaultDestination={selected?.location ?? params.destination}
+          defaultMessage={
+            customize
+              ? "I would like to customise this package. Changes needed (hotel category / vehicle / dates / passengers / extra sightseeing / meals / extra nights / pickup location):\n"
+              : undefined
+          }
         />
       </div>
     </div>

@@ -16,6 +16,10 @@ const daySchema = z.object({
   description: z.string().trim().optional(),
   meals: z.string().trim().optional(),
   hotelCategory: z.string().trim().optional(),
+  hotelName: z.string().trim().optional(),
+  transfer: z.string().trim().optional(),
+  places: z.string().trim().optional(),
+  nightStay: z.string().trim().optional(),
   activities: z.string().trim().optional(),
 });
 
@@ -35,6 +39,10 @@ const packageSchema = z.object({
   priceNote: z.string().trim().max(200).optional(),
   discountPercent: z.coerce.number().int().min(0).max(90).optional(),
   route: z.string().trim().max(300).optional(),
+  themes: z.string().trim().max(300).optional(),
+  packageType: z.enum(["FIT", "GROUP"]).default("FIT"),
+  hotelCategory: z.string().trim().max(20).optional(),
+  flightIncluded: z.boolean(),
   category: z.string().trim().max(60).optional(),
   coverImage: z.string().trim().max(500).optional(),
   seoTitle: z.string().trim().max(160).optional(),
@@ -79,6 +87,10 @@ export async function savePackageAction(
     priceNote: formData.get("priceNote"),
     discountPercent: formData.get("discountPercent") ?? 0,
     route: formData.get("route"),
+    themes: formData.get("themes"),
+    packageType: formData.get("packageType") ?? "FIT",
+    hotelCategory: formData.get("hotelCategory"),
+    flightIncluded: formData.get("flightIncluded") === "on",
     category: formData.get("category"),
     coverImage: formData.get("coverImage"),
     seoTitle: formData.get("seoTitle"),
@@ -129,6 +141,10 @@ export async function savePackageAction(
     priceNote: emptyToNull(data.priceNote),
     discountPercent: data.discountPercent ?? 0,
     route: emptyToNull(data.route),
+    themes: emptyToNull(data.themes),
+    packageType: data.packageType,
+    hotelCategory: emptyToNull(data.hotelCategory),
+    flightIncluded: data.flightIncluded,
     features: (() => {
       const allowed = ["Meals", "Transfer", "Sightseeing", "Hotel"];
       const selected = formData.getAll("features").map(String).filter((f) => allowed.includes(f));
@@ -148,6 +164,10 @@ export async function savePackageAction(
     description: emptyToNull(day.description),
     meals: emptyToNull(day.meals),
     hotelCategory: emptyToNull(day.hotelCategory),
+    hotelName: emptyToNull(day.hotelName),
+    transfer: emptyToNull(day.transfer),
+    places: emptyToNull(day.places),
+    nightStay: emptyToNull(day.nightStay),
     activities: emptyToNull(day.activities),
   }));
 

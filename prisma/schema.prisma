@@ -55,6 +55,10 @@ model Package {
   discountPercent Int?
   route          String? // e.g. "Munnar(2N) → Thekkady(1N) → Alleppey(1N)"
   features       String? // comma separated: Meals,Transfer,Sightseeing,Hotel
+  themes         String? // comma separated: Honeymoon,Family,Adventure…
+  packageType    String   @default("FIT") // FIT | GROUP
+  hotelCategory  String? // 3 | 4 | 5 | MIXED
+  flightIncluded Boolean @default(false)
   category       String?
   featured       Boolean  @default(false)
   published      Boolean  @default(false)
@@ -82,6 +86,10 @@ model PackageDay {
   description   String?
   meals         String? // e.g. "Breakfast, Lunch, Dinner"
   hotelCategory String?
+  hotelName     String?
+  transfer      String?
+  places        String?
+  nightStay     String?
   activities    String?
 
   package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)

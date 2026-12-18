@@ -40,12 +40,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <div className="mx-auto flex max-w-7xl gap-6 px-4 py-6">
         <aside className="hidden w-56 shrink-0 lg:block">
           <div className="card sticky top-20 p-2">
-            <AdminNav />
+            <AdminNav isAdmin={user.role === "ADMIN"} />
           </div>
         </aside>
         <div className="min-w-0 flex-1">
           <div className="mb-4 lg:hidden">
-            <AdminNav compact />
+            <AdminNav compact isAdmin={user.role === "ADMIN"} />
           </div>
           {children}
         </div>

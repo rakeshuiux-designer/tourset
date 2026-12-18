@@ -19,9 +19,15 @@ type EnquiryFormProps = {
   packages?: { id: string; title: string }[];
   defaultPackageId?: string;
   defaultDestination?: string;
+  defaultMessage?: string;
 };
 
-export function EnquiryForm({ packages = [], defaultPackageId, defaultDestination }: EnquiryFormProps) {
+export function EnquiryForm({
+  packages = [],
+  defaultPackageId,
+  defaultDestination,
+  defaultMessage,
+}: EnquiryFormProps) {
   const [state, formAction] = useActionState(createEnquiryAction, initialState);
 
   return (
@@ -161,6 +167,7 @@ export function EnquiryForm({ packages = [], defaultPackageId, defaultDestinatio
           name="message"
           rows={4}
           className="input"
+          defaultValue={defaultMessage}
           placeholder="Places you want to cover, special requests, honeymoon/family trip…"
         />
       </div>
