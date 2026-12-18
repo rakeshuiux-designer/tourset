@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { DEFAULT_VEHICLE_RULES } from "@/lib/pricing";
+import { DEFAULT_PAX_RULES, DEFAULT_VEHICLE_RULES } from "@/lib/pricing";
 
 const vehicleRuleSchema = z
   .object({
@@ -130,5 +130,74 @@ export async function deleteSeasonAction(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id") ?? "");
   await prisma.seasonSurcharge.deleteMany({ where: { id } });
+  revalidatePath("/admin/pricing-rules");
+}
+
+const paxRuleSchema = z
+  .object({
+    name: z.string().trim().min(2, "Rule name is required").max(60),
+    minAge: z.coerce.number().int().min(0).max(120),
+    maxAge: z.coerce.number().int().min(0).max(120),
+    chargePercent: z.coerce.number().int().min(0).max(300),
+    sortOrder: z.coerce.number().int().min(0).max(999).default(0),
+  })
+  .refine((data) => data.maxAge >= data.minAge, { message: "Maximum age must be at least the minimum age" });
+
+export async function createPaxRuleAction(formData: FormData) {
+  await requireAdmin();
+  const parsed = paxRuleSchema.safeParse({
+    name: formData.get("name"),
+    minAge: formData.get("minAge"),
+    maxAge: formData.get("maxAge"),
+    chargePercent: formData.get("chargePercent"),
+    sortOrder: formData.get("sortOrder") ?? 0,
+  });
+  if (!parsed.success) {
+    redirect(`/admin/pricing-rules?error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Invalid age rule")}`);
+  }
+
+  await prisma.paxRule.create({
+    data: {
+      name: parsed.data.name,
+      minAge: parsed.data.minAge,
+      maxAge: parsed.data.maxAge,
+      chargePercent: parsed.data.chargePercent,
+      sortOrder: parsed.data.sortOrder,
+    },
+  });
+  revalidatePath("/admin/pricing-rules");
+  redirect("/admin/pricing-rules?created=pax");
+}
+
+export async function loadDefaultPaxRulesAction() {
+  await requireAdmin();
+  const count = await prisma.paxRule.count();
+  if (count === 0) {
+    await prisma.paxRule.createMany({
+      data: DEFAULT_PAX_RULES.map((rule) => ({
+        name: rule.name,
+        minAge: rule.minAge,
+        maxAge: rule.maxAge,
+        chargePercent: rule.chargePercent,
+        sortOrder: rule.sortOrder,
+      })),
+    });
+  }
+  revalidatePath("/admin/pricing-rules");
+}
+
+export async function togglePaxRuleAction(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const rule = await prisma.paxRule.findUnique({ where: { id } });
+  if (!rule) return;
+  await prisma.paxRule.update({ where: { id }, data: { active: !rule.active } });
+  revalidatePath("/admin/pricing-rules");
+}
+
+export async function deletePaxRuleAction(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  await prisma.paxRule.deleteMany({ where: { id } });
   revalidatePath("/admin/pricing-rules");
 }

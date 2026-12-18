@@ -30,6 +30,18 @@ export default async function AccountQuotationDetailPage({
     include: {
       enquiry: { select: { reference: true, destination: true, name: true } },
       days: { orderBy: { dayNumber: "asc" } },
+      roomLines: {
+        orderBy: { id: "asc" },
+        select: {
+          id: true,
+          roomType: true,
+          occupancy: true,
+          rooms: true,
+          nights: true,
+          mealPlan: true,
+          mealIncluded: true,
+        },
+      },
       items: {
         orderBy: { id: "asc" },
         select: { id: true, type: true, description: true, quantity: true, unitPrice: true, amount: true },
@@ -131,6 +143,27 @@ export default async function AccountQuotationDetailPage({
               ))}
             </div>
           </section>
+
+          {quotation.roomLines.length > 0 ? (
+            <section className="card p-5">
+              <h2 className="font-semibold text-slate-900">Stay & travellers</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {quotation.paxAdults} adults
+                {quotation.paxChildren ? `, ${quotation.paxChildren} children` : ""}
+                {quotation.infants ? `, ${quotation.infants} infants` : ""} · {quotation.rooms} room
+                {quotation.rooms === 1 ? "" : "s"}
+              </p>
+              <ul className="mt-3 space-y-1 text-sm text-slate-600">
+                {quotation.roomLines.map((room) => (
+                  <li key={room.id}>
+                    • {room.rooms} × {room.roomType} · {room.nights} night{room.nights === 1 ? "" : "s"}
+                    {room.occupancy ? ` · ${room.occupancy} occupancy` : ""}
+                    {room.mealPlan ? ` · Meal plan ${room.mealPlan}${room.mealIncluded ? " (included)" : ""}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <section className="card p-5">
             <h2 className="font-semibold text-slate-900">Price breakdown</h2>

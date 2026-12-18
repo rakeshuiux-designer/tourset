@@ -169,6 +169,11 @@ model Itinerary {
   taxAmount    Int       @default(0)
   sellingPrice Int       @default(0)
   totalPrice   Int       @default(0)
+  adultRate    Int       @default(0)
+  roomCost     Int       @default(0)
+  paxCost      Int       @default(0)
+  childAges    String?
+  infants      Int       @default(0)
   customerStatus String  @default("PENDING") // PENDING | ACCEPTED | REJECTED | MODIFICATION_REQUESTED | COUNTEROFFERED
   customerComment String?
   counterofferAmount Int?
@@ -188,6 +193,7 @@ model Itinerary {
   supplierQuotations SupplierQuotation[]
   versions  QuotationVersion[]
   messages  QuotationMessage[]
+  roomLines RoomLine[]
 
   @@index([enquiryId])
   @@index([createdById])
@@ -643,6 +649,35 @@ model QuotationMessage {
   itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
 
   @@index([itineraryId])
+}
+
+model RoomLine {
+  id          String @id @default(cuid())
+  itineraryId String
+  roomType    String // SINGLE | DOUBLE | TRIPLE | EXTRA_BED | custom
+  occupancy   String?
+  rooms       Int    @default(1)
+  nights      Int    @default(1)
+  ratePerNight Int
+  extraBeds   Int    @default(0)
+  extraBedRate Int   @default(0)
+  mealPlan    String? // EP | CP | MAP | AP | CUSTOM
+  mealIncluded Boolean @default(false)
+  notes       String?
+
+  itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+
+  @@index([itineraryId])
+}
+
+model PaxRule {
+  id            String  @id @default(cuid())
+  name          String
+  minAge        Int
+  maxAge        Int
+  chargePercent Int     @default(100)
+  active        Boolean @default(true)
+  sortOrder     Int     @default(0)
 }
 
 model AuditLog {

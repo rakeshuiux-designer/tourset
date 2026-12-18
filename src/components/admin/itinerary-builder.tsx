@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ArrowDown, ArrowUp, Car, Plus, ShieldCheck, Trash2, Wallet } from "lucide-react";
 import { saveItineraryAction, type ActionState } from "@/app/admin/enquiries/actions";
+import { calculatePaxCharges, calculateRoomCost, type PaxRuleLike } from "@/lib/pricing";
 import { formatINR } from "@/lib/utils";
 
 export type BuilderDay = {
@@ -29,6 +30,19 @@ export type BuilderItem = {
   unitPrice: number;
 };
 
+export type BuilderRoom = {
+  roomType: string;
+  occupancy: string | null;
+  rooms: number;
+  nights: number;
+  ratePerNight: number;
+  extraBeds: number;
+  extraBedRate: number;
+  mealPlan: string | null;
+  mealIncluded: boolean;
+  notes: string | null;
+};
+
 export type ItineraryInput = {
   id: string;
   enquiryId: string;
@@ -47,6 +61,10 @@ export type ItineraryInput = {
   paxAdults: number;
   paxChildren: number;
   rooms: number;
+  adultRate: number;
+  childAges: string | null;
+  infants: number;
+  roomLines: BuilderRoom[];
 };
 
 const initialState: ActionState = {};
@@ -93,11 +111,13 @@ export function ItineraryBuilder({
   vehicleOptions,
   suggestedVehicle,
   seasonSurchargePercent,
+  paxRules,
 }: {
   itinerary: ItineraryInput;
   vehicleOptions: string[];
   suggestedVehicle: string;
   seasonSurchargePercent: number;
+  paxRules: PaxRuleLike[];
 }) {
   const [state, formAction] = useActionState(saveItineraryAction, initialState);
   const [days, setDays] = useState<BuilderDay[]>(
@@ -109,11 +129,30 @@ export function ItineraryBuilder({
   const [discountAmount, setDiscountAmount] = useState(itinerary.discountAmount);
   const [taxPercent, setTaxPercent] = useState(itinerary.taxPercent);
   const [vehicleType, setVehicleType] = useState(itinerary.vehicleType ?? suggestedVehicle);
+  const [adultRate, setAdultRate] = useState(itinerary.adultRate);
+  const [childAges, setChildAges] = useState(itinerary.childAges ?? "");
+  const [infants, setInfants] = useState(itinerary.infants);
+  const [roomLines, setRoomLines] = useState<BuilderRoom[]>(itinerary.roomLines);
 
-  const supplierCost = items.reduce(
+  const childAgeList = childAges
+    .split(",")
+    .map((value) => Number(value.trim()))
+    .filter((value) => Number.isFinite(value) && value >= 0);
+  const roomCost = calculateRoomCost(roomLines);
+  const paxCharges = calculatePaxCharges({
+    adultRate,
+    childAges: childAgeList,
+    infants,
+    rules: paxRules,
+  });
+  const mealWarning =
+    roomLines.some((room) => room.mealIncluded) && items.some((item) => item.type === "MEAL");
+
+  const itemsCost = items.reduce(
     (sum, item) => sum + Math.round((item.quantity || 0) * (item.cost || 0)),
     0,
   );
+  const supplierCost = itemsCost + roomCost + paxCharges.total;
   const marginAmount =
     marginType === "FIXED"
       ? Math.max(0, Math.round(marginValue))
@@ -145,6 +184,10 @@ export function ItineraryBuilder({
     setItems((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   }
 
+  function updateRoom(index: number, patch: Partial<BuilderRoom>) {
+    setRoomLines((current) => current.map((room, i) => (i === index ? { ...room, ...patch } : room)));
+  }
+
   return (
     <form action={formAction} className="space-y-6">
       <input type="hidden" name="id" value={itinerary.id} />
@@ -156,6 +199,10 @@ export function ItineraryBuilder({
       <input type="hidden" name="discountAmount" value={discountAmount} />
       <input type="hidden" name="taxPercent" value={taxPercent} />
       <input type="hidden" name="vehicleType" value={vehicleType} />
+      <input type="hidden" name="adultRate" value={adultRate} />
+      <input type="hidden" name="childAges" value={childAges} />
+      <input type="hidden" name="infants" value={infants} />
+      <input type="hidden" name="rooms" value={JSON.stringify(roomLines)} />
 
       {state.error ? (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
@@ -297,7 +344,12 @@ export function ItineraryBuilder({
               <Wallet size={13} aria-hidden /> Internal (not shared)
             </p>
             <div className="mt-2 space-y-1">
-              <SummaryRow label="Supplier cost" value={supplierCost} />
+              <SummaryRow label="Hotels & services" value={itemsCost} />
+              <SummaryRow label="Rooms" value={roomCost} />
+              <SummaryRow label="Child / infant charges" value={paxCharges.total} />
+              <div className="border-t border-amber-200 pt-1">
+                <SummaryRow label="Supplier cost" value={supplierCost} strong />
+              </div>
               <SummaryRow label="TourSet margin" value={marginAmount} />
               {seasonSurchargePercent > 0 ? (
                 <SummaryRow label={`Season surcharge (${seasonSurchargePercent}%)`} value={seasonAmount} />
@@ -458,6 +510,221 @@ export function ItineraryBuilder({
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="card p-5">
+        <h2 className="font-semibold text-slate-900">Rooms & travellers</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          Room charges and age-based child/infant charges are added to the supplier cost. Age bands
+          are configured in Pricing rules.
+        </p>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div>
+            <label htmlFor="adultRate" className="label">Adult base rate (₹)</label>
+            <input
+              id="adultRate"
+              type="number"
+              min={0}
+              value={adultRate}
+              onChange={(event) => setAdultRate(Number(event.target.value) || 0)}
+              className="input"
+            />
+            <p className="mt-1 text-[10px] text-slate-500">
+              Used to calculate child/infant percentages.
+            </p>
+          </div>
+          <div>
+            <label htmlFor="childAges" className="label">Children ages</label>
+            <input
+              id="childAges"
+              value={childAges}
+              onChange={(event) => setChildAges(event.target.value)}
+              className="input"
+              placeholder="4, 8"
+            />
+          </div>
+          <div>
+            <label htmlFor="infants" className="label">Infants</label>
+            <input
+              id="infants"
+              type="number"
+              min={0}
+              value={infants}
+              onChange={(event) => setInfants(Number(event.target.value) || 0)}
+              className="input"
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          {roomLines.map((room, index) => (
+            <div key={index} className="rounded-xl border border-slate-200 p-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-slate-800">Room line {index + 1}</p>
+                <button
+                  type="button"
+                  onClick={() => setRoomLines((current) => current.filter((_, i) => i !== index))}
+                  className="btn-ghost p-1.5 text-red-600 hover:bg-red-50"
+                  aria-label="Remove room line"
+                >
+                  <Trash2 size={15} aria-hidden />
+                </button>
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-4">
+                <div>
+                  <label className="label">Room type</label>
+                  <input
+                    value={room.roomType}
+                    onChange={(event) => updateRoom(index, { roomType: event.target.value })}
+                    className="input"
+                    placeholder="Deluxe / Houseboat"
+                  />
+                </div>
+                <div>
+                  <label className="label">Occupancy</label>
+                  <input
+                    value={room.occupancy ?? ""}
+                    onChange={(event) => updateRoom(index, { occupancy: event.target.value })}
+                    className="input"
+                    placeholder="Double / Triple"
+                  />
+                </div>
+                <div>
+                  <label className="label">Rooms</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={room.rooms}
+                    onChange={(event) => updateRoom(index, { rooms: Number(event.target.value) || 1 })}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label className="label">Nights</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={room.nights}
+                    onChange={(event) => updateRoom(index, { nights: Number(event.target.value) || 1 })}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label className="label">Rate / night (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={room.ratePerNight}
+                    onChange={(event) => updateRoom(index, { ratePerNight: Number(event.target.value) || 0 })}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label className="label">Extra beds</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={room.extraBeds}
+                    onChange={(event) => updateRoom(index, { extraBeds: Number(event.target.value) || 0 })}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label className="label">Extra bed rate (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={room.extraBedRate}
+                    onChange={(event) => updateRoom(index, { extraBedRate: Number(event.target.value) || 0 })}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label className="label">Meal plan</label>
+                  <select
+                    value={room.mealPlan ?? ""}
+                    onChange={(event) => updateRoom(index, { mealPlan: event.target.value })}
+                    className="input"
+                  >
+                    <option value="">None</option>
+                    {["EP", "CP", "MAP", "AP", "CUSTOM"].map((plan) => (
+                      <option key={plan}>{plan}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={room.mealIncluded}
+                    onChange={(event) => updateRoom(index, { mealIncluded: event.target.checked })}
+                    className="h-4 w-4"
+                  />
+                  Meals already included in this room rate
+                </label>
+                <span className="text-xs text-slate-500">
+                  Line cost:{" "}
+                  <strong>
+                    {formatINR(room.rooms * room.nights * room.ratePerNight + room.extraBeds * room.extraBedRate)}
+                  </strong>
+                </span>
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              setRoomLines((current) => [
+                ...current,
+                {
+                  roomType: "Deluxe",
+                  occupancy: "Double",
+                  rooms: 1,
+                  nights: 1,
+                  ratePerNight: 0,
+                  extraBeds: 0,
+                  extraBedRate: 0,
+                  mealPlan: "",
+                  mealIncluded: false,
+                  notes: "",
+                },
+              ])
+            }
+            className="btn-outline px-3 py-2 text-xs"
+          >
+            <Plus size={14} aria-hidden /> Add room line
+          </button>
+        </div>
+
+        <div className="mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+          <p className="font-semibold">Cost summary (internal)</p>
+          <p className="mt-1">Rooms: {formatINR(roomCost)}</p>
+          {paxCharges.children.length > 0 ? (
+            <p>
+              Children:{" "}
+              {paxCharges.children
+                .map((child) => `age ${child.age} → ${child.ruleName} ${child.chargePercent}% (${formatINR(child.amount)})`)
+                .join(" · ")}
+            </p>
+          ) : null}
+          {infants > 0 ? (
+            <p>
+              Infants ({infants}): {paxCharges.infantPercent}% → {formatINR(paxCharges.infantAmount)}
+            </p>
+          ) : null}
+          <p className="mt-1 font-semibold">
+            Total room + pax cost: {formatINR(roomCost + paxCharges.total)}
+          </p>
+        </div>
+
+        {mealWarning ? (
+          <p className="mt-2 rounded-lg bg-amber-100 px-3 py-2 text-xs text-amber-900">
+            Meals are marked as included in a room rate, but meal items also exist in the price
+            breakdown. Remove one to avoid double charging.
+          </p>
+        ) : null}
       </section>
 
       <section className="card p-5">

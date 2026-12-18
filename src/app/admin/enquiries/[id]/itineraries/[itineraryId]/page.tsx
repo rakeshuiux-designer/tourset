@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Download, Star, Trash2 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDate, formatDateTime, formatINR, humanize } from "@/lib/utils";
-import { DEFAULT_VEHICLE_RULES, seasonSurchargePercentFor, suggestVehicle } from "@/lib/pricing";
+import { DEFAULT_PAX_RULES, DEFAULT_VEHICLE_RULES, seasonSurchargePercentFor, suggestVehicle } from "@/lib/pricing";
 import { StatusBadge } from "@/components/status-badge";
 import { ItineraryBuilder } from "@/components/admin/itinerary-builder";
 import { addRateToItineraryAction, deleteItineraryAction, sendQuotationAction, setFinalItineraryAction } from "../../../actions";
@@ -18,7 +18,7 @@ export default async function ItineraryBuilderPage({
 }) {
   const { id, itineraryId } = await params;
 
-  const [itinerary, vehicleRules, seasons, supplierRates] = await Promise.all([
+  const [itinerary, vehicleRules, seasons, supplierRates, paxRuleRows] = await Promise.all([
     prisma.itinerary.findFirst({
       where: { id: itineraryId, enquiryId: id },
       include: {
@@ -35,6 +35,7 @@ export default async function ItineraryBuilderPage({
         },
         days: { orderBy: { dayNumber: "asc" } },
         items: { orderBy: { id: "asc" } },
+        roomLines: { orderBy: { id: "asc" } },
         booking: { select: { id: true, reference: true } },
         versions: { orderBy: { version: "desc" } },
         messages: { orderBy: { createdAt: "desc" } },
@@ -48,6 +49,7 @@ export default async function ItineraryBuilderPage({
       orderBy: [{ serviceType: "asc" }, { name: "asc" }],
       take: 300,
     }),
+    prisma.paxRule.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
   ]);
 
   if (!itinerary) notFound();
@@ -319,6 +321,21 @@ export default async function ItineraryBuilderPage({
           paxAdults: itinerary.paxAdults,
           paxChildren: itinerary.paxChildren,
           rooms: itinerary.rooms,
+          adultRate: itinerary.adultRate,
+          childAges: itinerary.childAges,
+          infants: itinerary.infants,
+          roomLines: itinerary.roomLines.map((room) => ({
+            roomType: room.roomType,
+            occupancy: room.occupancy,
+            rooms: room.rooms,
+            nights: room.nights,
+            ratePerNight: room.ratePerNight,
+            extraBeds: room.extraBeds,
+            extraBedRate: room.extraBedRate,
+            mealPlan: room.mealPlan,
+            mealIncluded: room.mealIncluded,
+            notes: room.notes,
+          })),
           days: itinerary.days.map((day) => ({
             dayNumber: day.dayNumber,
             title: day.title,
@@ -344,6 +361,7 @@ export default async function ItineraryBuilderPage({
         vehicleOptions={vehicleOptions}
         suggestedVehicle={suggestion.label}
         seasonSurchargePercent={seasonPercent}
+        paxRules={paxRuleRows.length ? paxRuleRows : DEFAULT_PAX_RULES}
       />
     </div>
   );

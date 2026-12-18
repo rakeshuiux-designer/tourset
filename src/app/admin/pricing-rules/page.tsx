@@ -2,11 +2,15 @@ import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/utils";
 import {
+  createPaxRuleAction,
   createSeasonAction,
   createVehicleRuleAction,
+  deletePaxRuleAction,
   deleteSeasonAction,
   deleteVehicleRuleAction,
+  loadDefaultPaxRulesAction,
   loadDefaultVehicleRulesAction,
+  togglePaxRuleAction,
   toggleSeasonAction,
   toggleVehicleRuleAction,
 } from "./actions";
@@ -19,9 +23,10 @@ export default async function AdminPricingRulesPage({
   searchParams: Promise<{ created?: string; error?: string }>;
 }) {
   await requireAdmin();
-  const [vehicleRules, seasons, params] = await Promise.all([
+  const [vehicleRules, seasons, paxRules, params] = await Promise.all([
     prisma.vehicleRule.findMany({ orderBy: [{ sortOrder: "asc" }, { minPax: "asc" }] }),
     prisma.seasonSurcharge.findMany({ orderBy: { startDate: "asc" } }),
+    prisma.paxRule.findMany({ orderBy: [{ sortOrder: "asc" }, { minAge: "asc" }] }),
     searchParams,
   ]);
 
@@ -206,6 +211,91 @@ export default async function AdminPricingRulesPage({
             </div>
             <div className="flex items-end justify-end">
               <button type="submit" className="btn-primary px-4 py-2 text-xs">Add season</button>
+            </div>
+          </form>
+        </section>
+
+        <section className="card overflow-hidden xl:col-span-2">
+          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+            <div>
+              <h2 className="font-semibold text-slate-900">Traveller age rules</h2>
+              <p className="text-xs text-slate-500">
+                Child and infant charges as a percentage of the adult rate. Fully configurable.
+              </p>
+            </div>
+            {paxRules.length === 0 ? (
+              <form action={loadDefaultPaxRulesAction}>
+                <button type="submit" className="btn-outline px-3 py-1.5 text-xs">Load defaults</button>
+              </form>
+            ) : null}
+          </div>
+
+          {paxRules.length === 0 ? (
+            <p className="p-5 text-sm text-slate-500">
+              No age rules yet - the system uses built-in defaults (Child 50%, Infant 10%). Load them
+              to customise.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table-base">
+                <thead>
+                  <tr>
+                    <th>Rule</th>
+                    <th>Age band</th>
+                    <th>Charge</th>
+                    <th>Status</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {paxRules.map((rule) => (
+                    <tr key={rule.id}>
+                      <td className="font-medium text-slate-900">{rule.name}</td>
+                      <td>{rule.minAge}–{rule.maxAge} years</td>
+                      <td>{rule.chargePercent}% of adult rate</td>
+                      <td>
+                        <span className={`badge ${rule.active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                          {rule.active ? "Active" : "Off"}
+                        </span>
+                      </td>
+                      <td className="text-right">
+                        <div className="flex justify-end gap-1">
+                          <form action={togglePaxRuleAction}>
+                            <input type="hidden" name="id" value={rule.id} />
+                            <button type="submit" className="btn-ghost px-2 py-1 text-xs">{rule.active ? "Disable" : "Enable"}</button>
+                          </form>
+                          <form action={deletePaxRuleAction}>
+                            <input type="hidden" name="id" value={rule.id} />
+                            <button type="submit" className="btn-ghost px-2 py-1 text-xs text-red-600">Delete</button>
+                          </form>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <form action={createPaxRuleAction} className="grid gap-2 border-t border-slate-200 p-4 sm:grid-cols-5">
+            <div>
+              <label htmlFor="pax-name" className="label">Rule name</label>
+              <input id="pax-name" name="name" required className="input" placeholder="Child" />
+            </div>
+            <div>
+              <label htmlFor="minAge" className="label">Min age</label>
+              <input id="minAge" name="minAge" type="number" min={0} required className="input" />
+            </div>
+            <div>
+              <label htmlFor="maxAge" className="label">Max age</label>
+              <input id="maxAge" name="maxAge" type="number" min={0} required className="input" />
+            </div>
+            <div>
+              <label htmlFor="chargePercent" className="label">Charge %</label>
+              <input id="chargePercent" name="chargePercent" type="number" min={0} max={300} required className="input" />
+            </div>
+            <div className="flex items-end">
+              <button type="submit" className="btn-primary w-full px-4 py-2 text-xs">Add rule</button>
             </div>
           </form>
         </section>

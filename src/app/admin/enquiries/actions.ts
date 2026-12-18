@@ -8,8 +8,11 @@ import { requireStaff } from "@/lib/auth";
 import { ENQUIRY_STATUSES } from "@/lib/enquiry";
 import { nextReference } from "@/lib/counter";
 import {
+  DEFAULT_PAX_RULES,
   DEFAULT_VEHICLE_RULES,
   calculateCosting,
+  calculatePaxCharges,
+  calculateRoomCost,
   seasonSurchargePercentFor,
   suggestVehicle,
 } from "@/lib/pricing";
@@ -63,6 +66,22 @@ const itinerarySchema = z.object({
   discountAmount: z.coerce.number().min(0).max(100_000_000).default(0),
   taxPercent: z.coerce.number().min(0).max(50).default(0),
   vehicleType: z.string().trim().max(100).optional(),
+  adultRate: z.coerce.number().min(0).max(100_000_000).default(0),
+  childAges: z.string().trim().max(200).optional(),
+  infants: z.coerce.number().int().min(0).max(20).default(0),
+});
+
+const roomSchema = z.object({
+  roomType: z.string().trim().min(1),
+  occupancy: z.string().trim().optional(),
+  rooms: z.number().int().min(1),
+  nights: z.number().int().min(1),
+  ratePerNight: z.number().min(0),
+  extraBeds: z.number().int().min(0).default(0),
+  extraBedRate: z.number().min(0).default(0),
+  mealPlan: z.string().trim().optional(),
+  mealIncluded: z.boolean().default(false),
+  notes: z.string().trim().optional(),
 });
 
 const VERSION_NAMES = ["Budget", "Standard", "Premium", "Luxury", "Custom"];
@@ -186,6 +205,9 @@ export async function saveItineraryAction(
     discountAmount: formData.get("discountAmount") ?? 0,
     taxPercent: formData.get("taxPercent") ?? 0,
     vehicleType: formData.get("vehicleType"),
+    adultRate: formData.get("adultRate") ?? 0,
+    childAges: formData.get("childAges"),
+    infants: formData.get("infants") ?? 0,
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Please check the form" };
@@ -193,18 +215,36 @@ export async function saveItineraryAction(
 
   let days: z.infer<typeof daySchema>[] = [];
   let items: z.infer<typeof itemSchema>[] = [];
+  let roomLines: z.infer<typeof roomSchema>[] = [];
   try {
     days = z.array(daySchema).parse(parseJsonArray(formData.get("days")));
     items = z.array(itemSchema).parse(parseJsonArray(formData.get("items")));
+    roomLines = z.array(roomSchema).parse(parseJsonArray(formData.get("rooms")));
   } catch {
-    return { error: "Some day or price rows are incomplete. Check titles and descriptions." };
+    return { error: "Some day, price or room rows are incomplete. Check the required fields." };
   }
 
-  const [enquiry, seasons] = await Promise.all([
+  const [enquiry, seasons, paxRuleRows] = await Promise.all([
     prisma.enquiry.findUnique({ where: { id: enquiryId }, select: { travelDate: true } }),
     prisma.seasonSurcharge.findMany({ where: { active: true } }),
+    prisma.paxRule.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
   ]);
   const seasonPercent = seasonSurchargePercentFor(enquiry?.travelDate ?? null, seasons);
+
+  const paxRules = paxRuleRows.length ? paxRuleRows : DEFAULT_PAX_RULES;
+  const childAgeList = (parsed.data.childAges ?? "")
+    .split(",")
+    .map((value) => Number(value.trim()))
+    .filter((value) => Number.isFinite(value) && value >= 0);
+
+  const roomCost = calculateRoomCost(roomLines);
+  const paxCharges = calculatePaxCharges({
+    adultRate: parsed.data.adultRate,
+    childAges: childAgeList,
+    infants: parsed.data.infants,
+    rules: paxRules,
+  });
+  const extraSupplierCost = roomCost + paxCharges.total;
 
   const costing = calculateCosting(items, {
     marginType: parsed.data.marginType,
@@ -212,6 +252,7 @@ export async function saveItineraryAction(
     discountAmount: parsed.data.discountAmount,
     taxPercent: parsed.data.taxPercent,
     seasonSurchargePercent: seasonPercent,
+    extraSupplierCost,
   });
   const validUntil = parsed.data.validUntil ? new Date(parsed.data.validUntil) : null;
 
@@ -233,6 +274,26 @@ export async function saveItineraryAction(
       taxAmount: costing.taxAmount,
       sellingPrice: costing.sellingPrice,
       totalPrice: costing.sellingPrice,
+      adultRate: parsed.data.adultRate,
+      roomCost,
+      paxCost: paxCharges.total,
+      childAges: emptyToNull(parsed.data.childAges),
+      infants: parsed.data.infants,
+      roomLines: {
+        deleteMany: {},
+        create: roomLines.map((room) => ({
+          roomType: room.roomType,
+          occupancy: emptyToNull(room.occupancy),
+          rooms: room.rooms,
+          nights: room.nights,
+          ratePerNight: Math.round(room.ratePerNight),
+          extraBeds: room.extraBeds,
+          extraBedRate: Math.round(room.extraBedRate),
+          mealPlan: emptyToNull(room.mealPlan),
+          mealIncluded: room.mealIncluded,
+          notes: emptyToNull(room.notes),
+        })),
+      },
       days: {
         deleteMany: {},
         create: days.map((day, index) => ({
