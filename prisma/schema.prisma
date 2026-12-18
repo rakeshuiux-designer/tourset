@@ -106,15 +106,24 @@ model Enquiry {
   name              String
   email             String
   phone             String
+  whatsapp          String?
   destination       String
   travelDate        DateTime?
+  endDate           DateTime?
   adults            Int       @default(2)
   children          Int       @default(0)
+  childrenAges      String? // comma separated ages
+  infants           Int       @default(0)
+  rooms             Int       @default(1)
+  roomOccupancy     String? // SINGLE | DOUBLE | TRIPLE | MIXED
   budgetMin         Int?
   budgetMax         Int?
+  totalBudget       Int?
   hotelPreference   String? // 3_STAR | 4_STAR | 5_STAR | MIXED
   mealPlan          String? // EP | CP | MAP | AP
   vehiclePreference String?
+  pickupLocation    String?
+  dropLocation      String?
   message           String?
   source            String    @default("WEBSITE")
   status            String    @default("NEW") // NEW | CONTACTED | QUOTED | NEGOTIATION | WON | LOST
@@ -141,12 +150,27 @@ model Itinerary {
   createdById  String?
   title        String
   versionName  String    @default("Standard") // Budget | Standard | Premium
+  version      Int       @default(1)
+  quotationRef String?   @unique
   isFinal      Boolean   @default(false)
   status       String    @default("DRAFT") // DRAFT | SENT | ACCEPTED | REJECTED | EXPIRED
   validUntil   DateTime?
+  paxAdults    Int       @default(2)
+  paxChildren  Int       @default(0)
+  rooms        Int       @default(1)
+  vehicleType  String?
+  supplierCost Int       @default(0)
+  marginType   String    @default("PERCENT") // PERCENT | FIXED
+  marginValue  Int       @default(0)
+  discountAmount Int     @default(0)
+  seasonSurcharge Int    @default(0)
+  taxPercent   Int       @default(0)
+  taxAmount    Int       @default(0)
+  sellingPrice Int       @default(0)
   totalPrice   Int       @default(0)
   notes        String?
   terms        String?
+  snapshot     String? // frozen pricing snapshot when accepted
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -158,6 +182,21 @@ model Itinerary {
 
   @@index([enquiryId])
   @@index([createdById])
+}
+
+model ItineraryItem {
+  id          String @id @default(cuid())
+  itineraryId String
+  type        String // HOTEL | TRANSPORT | MEAL | GUIDE | ACTIVITY | TICKET | OTHER
+  description String
+  quantity    Int    @default(1)
+  cost        Int    @default(0) // supplier cost per unit (internal only)
+  unitPrice   Int    @default(0) // selling rate per unit
+  amount      Int    @default(0)
+
+  itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+
+  @@index([itineraryId])
 }
 
 model ItineraryDay {
@@ -179,20 +218,6 @@ model ItineraryDay {
   itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
 
   @@unique([itineraryId, dayNumber])
-  @@index([itineraryId])
-}
-
-model ItineraryItem {
-  id          String @id @default(cuid())
-  itineraryId String
-  type        String // HOTEL | TRANSPORT | MEAL | GUIDE | ACTIVITY | TICKET | OTHER
-  description String
-  quantity    Int    @default(1)
-  unitPrice   Int    @default(0)
-  amount      Int    @default(0)
-
-  itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
-
   @@index([itineraryId])
 }
 
@@ -363,6 +388,27 @@ model SiteSetting {
 model Counter {
   key   String @id
   value Int    @default(0)
+}
+
+model VehicleRule {
+  id          String  @id @default(cuid())
+  minPax      Int
+  maxPax      Int
+  vehicleName String
+  capacity    Int
+  luggage     String?
+  active      Boolean @default(true)
+  sortOrder   Int     @default(0)
+}
+
+model SeasonSurcharge {
+  id               String   @id @default(cuid())
+  name             String
+  startDate        DateTime
+  endDate          DateTime
+  surchargePercent Int
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
 }
 
 model AuditLog {

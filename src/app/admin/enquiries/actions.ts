@@ -6,6 +6,13 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireStaff } from "@/lib/auth";
 import { ENQUIRY_STATUSES } from "@/lib/enquiry";
+import { nextReference } from "@/lib/counter";
+import {
+  DEFAULT_VEHICLE_RULES,
+  calculateCosting,
+  seasonSurchargePercentFor,
+  suggestVehicle,
+} from "@/lib/pricing";
 
 export type ActionState = { error?: string; success?: string };
 
@@ -40,6 +47,7 @@ const itemSchema = z.object({
   type: z.string().trim().min(1),
   description: z.string().trim().min(1),
   quantity: z.number().int().min(1),
+  cost: z.number().min(0).default(0),
   unitPrice: z.number().min(0),
 });
 
@@ -49,6 +57,11 @@ const itinerarySchema = z.object({
   validUntil: z.string().trim().optional(),
   notes: z.string().trim().max(3000).optional(),
   terms: z.string().trim().max(5000).optional(),
+  marginType: z.enum(["PERCENT", "FIXED"]).default("PERCENT"),
+  marginValue: z.coerce.number().min(0).max(1_000_000).default(0),
+  discountAmount: z.coerce.number().min(0).max(100_000_000).default(0),
+  taxPercent: z.coerce.number().min(0).max(50).default(0),
+  vehicleType: z.string().trim().max(100).optional(),
 });
 
 const VERSION_NAMES = ["Budget", "Standard", "Premium", "Luxury", "Custom"];
@@ -81,6 +94,14 @@ export async function createItineraryAction(formData: FormData) {
   const requested = String(formData.get("versionName") ?? "Standard");
   const versionName = VERSION_NAMES.includes(requested) ? requested : "Standard";
 
+  const [vehicleRules, quotationRef] = await Promise.all([
+    prisma.vehicleRule.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
+    nextReference("QTN"),
+  ]);
+  const rules = vehicleRules.length ? vehicleRules : DEFAULT_VEHICLE_RULES;
+  const pax = enquiry.adults + enquiry.children;
+  const suggestion = suggestVehicle(pax, rules);
+
   const templateDays = enquiry.package?.days.length
     ? enquiry.package.days.map((day) => ({
         dayNumber: day.dayNumber,
@@ -111,6 +132,13 @@ export async function createItineraryAction(formData: FormData) {
       createdById: user.id,
       title: `${enquiry.destination} trip – ${versionName}`,
       versionName,
+      quotationRef,
+      paxAdults: enquiry.adults,
+      paxChildren: enquiry.children,
+      rooms: enquiry.rooms,
+      vehicleType: suggestion.label,
+      marginType: "PERCENT",
+      marginValue: 20,
       days: {
         create: templateDays.map((day) => ({
           dayNumber: day.dayNumber,
@@ -149,6 +177,11 @@ export async function saveItineraryAction(
     validUntil: formData.get("validUntil"),
     notes: formData.get("notes"),
     terms: formData.get("terms"),
+    marginType: formData.get("marginType") ?? "PERCENT",
+    marginValue: formData.get("marginValue") ?? 0,
+    discountAmount: formData.get("discountAmount") ?? 0,
+    taxPercent: formData.get("taxPercent") ?? 0,
+    vehicleType: formData.get("vehicleType"),
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Please check the form" };
@@ -163,7 +196,19 @@ export async function saveItineraryAction(
     return { error: "Some day or price rows are incomplete. Check titles and descriptions." };
   }
 
-  const totalPrice = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+  const [enquiry, seasons] = await Promise.all([
+    prisma.enquiry.findUnique({ where: { id: enquiryId }, select: { travelDate: true } }),
+    prisma.seasonSurcharge.findMany({ where: { active: true } }),
+  ]);
+  const seasonPercent = seasonSurchargePercentFor(enquiry?.travelDate ?? null, seasons);
+
+  const costing = calculateCosting(items, {
+    marginType: parsed.data.marginType,
+    marginValue: parsed.data.marginValue,
+    discountAmount: parsed.data.discountAmount,
+    taxPercent: parsed.data.taxPercent,
+    seasonSurchargePercent: seasonPercent,
+  });
   const validUntil = parsed.data.validUntil ? new Date(parsed.data.validUntil) : null;
 
   await prisma.itinerary.update({
@@ -174,7 +219,16 @@ export async function saveItineraryAction(
       validUntil: validUntil && !Number.isNaN(validUntil.getTime()) ? validUntil : null,
       notes: emptyToNull(parsed.data.notes),
       terms: emptyToNull(parsed.data.terms),
-      totalPrice,
+      vehicleType: emptyToNull(parsed.data.vehicleType),
+      supplierCost: costing.supplierCost,
+      marginType: parsed.data.marginType,
+      marginValue: parsed.data.marginValue,
+      discountAmount: costing.discountAmount,
+      seasonSurcharge: costing.seasonSurcharge,
+      taxPercent: parsed.data.taxPercent,
+      taxAmount: costing.taxAmount,
+      sellingPrice: costing.sellingPrice,
+      totalPrice: costing.sellingPrice,
       days: {
         deleteMany: {},
         create: days.map((day, index) => ({
@@ -198,6 +252,7 @@ export async function saveItineraryAction(
           type: item.type,
           description: item.description,
           quantity: item.quantity,
+          cost: Math.round(item.cost),
           unitPrice: Math.round(item.unitPrice),
           amount: Math.round(item.quantity * item.unitPrice),
         })),

@@ -2,11 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import {
-  saveItineraryAction,
-  type ActionState,
-} from "@/app/admin/enquiries/actions";
+import { ArrowDown, ArrowUp, Car, Plus, ShieldCheck, Trash2, Wallet } from "lucide-react";
+import { saveItineraryAction, type ActionState } from "@/app/admin/enquiries/actions";
 import { formatINR } from "@/lib/utils";
 
 export type BuilderDay = {
@@ -28,6 +25,7 @@ export type BuilderItem = {
   type: string;
   description: string;
   quantity: number;
+  cost: number;
   unitPrice: number;
 };
 
@@ -41,6 +39,14 @@ export type ItineraryInput = {
   terms: string | null;
   days: BuilderDay[];
   items: BuilderItem[];
+  marginType: string;
+  marginValue: number;
+  discountAmount: number;
+  taxPercent: number;
+  vehicleType: string | null;
+  paxAdults: number;
+  paxChildren: number;
+  rooms: number;
 };
 
 const initialState: ActionState = {};
@@ -73,14 +79,53 @@ function emptyDay(index: number): BuilderDay {
   };
 }
 
-export function ItineraryBuilder({ itinerary }: { itinerary: ItineraryInput }) {
+function SummaryRow({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <div className={`flex justify-between ${strong ? "font-bold" : ""}`}>
+      <span>{label}</span>
+      <span>{formatINR(value)}</span>
+    </div>
+  );
+}
+
+export function ItineraryBuilder({
+  itinerary,
+  vehicleOptions,
+  suggestedVehicle,
+  seasonSurchargePercent,
+}: {
+  itinerary: ItineraryInput;
+  vehicleOptions: string[];
+  suggestedVehicle: string;
+  seasonSurchargePercent: number;
+}) {
   const [state, formAction] = useActionState(saveItineraryAction, initialState);
   const [days, setDays] = useState<BuilderDay[]>(
     itinerary.days.length ? itinerary.days : [emptyDay(0)],
   );
   const [items, setItems] = useState<BuilderItem[]>(itinerary.items);
+  const [marginType, setMarginType] = useState(itinerary.marginType || "PERCENT");
+  const [marginValue, setMarginValue] = useState(itinerary.marginValue);
+  const [discountAmount, setDiscountAmount] = useState(itinerary.discountAmount);
+  const [taxPercent, setTaxPercent] = useState(itinerary.taxPercent);
+  const [vehicleType, setVehicleType] = useState(itinerary.vehicleType ?? suggestedVehicle);
 
-  const total = items.reduce((sum, item) => sum + (item.quantity || 0) * (item.unitPrice || 0), 0);
+  const supplierCost = items.reduce(
+    (sum, item) => sum + Math.round((item.quantity || 0) * (item.cost || 0)),
+    0,
+  );
+  const marginAmount =
+    marginType === "FIXED"
+      ? Math.max(0, Math.round(marginValue))
+      : Math.round((supplierCost * Math.max(0, marginValue)) / 100);
+  const seasonAmount = Math.round(((supplierCost + marginAmount) * seasonSurchargePercent) / 100);
+  const discount = Math.max(0, Math.round(discountAmount));
+  const taxableBase = Math.max(0, supplierCost + marginAmount + seasonAmount - discount);
+  const taxAmount = Math.round((taxableBase * Math.max(0, taxPercent)) / 100);
+  const sellingPrice = taxableBase + taxAmount;
+  const perPerson = Math.round(sellingPrice / Math.max(1, itinerary.paxAdults + itinerary.paxChildren));
+
+  const vehicleChoices = Array.from(new Set([vehicleType, ...vehicleOptions])).filter(Boolean);
 
   function updateDay(index: number, patch: Partial<BuilderDay>) {
     setDays((current) => current.map((day, i) => (i === index ? { ...day, ...patch } : day)));
@@ -106,6 +151,11 @@ export function ItineraryBuilder({ itinerary }: { itinerary: ItineraryInput }) {
       <input type="hidden" name="enquiryId" value={itinerary.enquiryId} />
       <input type="hidden" name="days" value={JSON.stringify(days)} />
       <input type="hidden" name="items" value={JSON.stringify(items)} />
+      <input type="hidden" name="marginType" value={marginType} />
+      <input type="hidden" name="marginValue" value={marginValue} />
+      <input type="hidden" name="discountAmount" value={discountAmount} />
+      <input type="hidden" name="taxPercent" value={taxPercent} />
+      <input type="hidden" name="vehicleType" value={vehicleType} />
 
       {state.error ? (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
@@ -148,6 +198,131 @@ export function ItineraryBuilder({ itinerary }: { itinerary: ItineraryInput }) {
               defaultValue={itinerary.validUntil ?? ""}
               className="input"
             />
+          </div>
+        </div>
+      </section>
+
+      <section className="card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-slate-900">Vehicle & costing</h2>
+          <span className="text-xs text-slate-500">
+            {itinerary.paxAdults} adults
+            {itinerary.paxChildren ? `, ${itinerary.paxChildren} children` : ""} · {itinerary.rooms} room
+            {itinerary.rooms === 1 ? "" : "s"}
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="vehicleType" className="label">
+              Vehicle allocation
+            </label>
+            <select
+              id="vehicleType"
+              value={vehicleType}
+              onChange={(event) => setVehicleType(event.target.value)}
+              className="input"
+            >
+              {vehicleChoices.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+              <Car size={12} aria-hidden /> Suggested: {suggestedVehicle}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="marginType" className="label">
+                Margin type
+              </label>
+              <select
+                id="marginType"
+                value={marginType}
+                onChange={(event) => setMarginType(event.target.value)}
+                className="input"
+              >
+                <option value="PERCENT">Percentage</option>
+                <option value="FIXED">Fixed amount</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="marginValue" className="label">
+                Margin {marginType === "PERCENT" ? "(%)" : "(₹)"}
+              </label>
+              <input
+                id="marginValue"
+                type="number"
+                min={0}
+                value={marginValue}
+                onChange={(event) => setMarginValue(Number(event.target.value) || 0)}
+                className="input"
+              />
+            </div>
+            <div>
+              <label htmlFor="discountAmount" className="label">
+                Discount (₹)
+              </label>
+              <input
+                id="discountAmount"
+                type="number"
+                min={0}
+                value={discountAmount}
+                onChange={(event) => setDiscountAmount(Number(event.target.value) || 0)}
+                className="input"
+              />
+            </div>
+            <div>
+              <label htmlFor="taxPercent" className="label">
+                Tax / GST (%)
+              </label>
+              <input
+                id="taxPercent"
+                type="number"
+                min={0}
+                max={50}
+                value={taxPercent}
+                onChange={(event) => setTaxPercent(Number(event.target.value) || 0)}
+                className="input"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide">
+              <Wallet size={13} aria-hidden /> Internal (not shared)
+            </p>
+            <div className="mt-2 space-y-1">
+              <SummaryRow label="Supplier cost" value={supplierCost} />
+              <SummaryRow label="TourSet margin" value={marginAmount} />
+              {seasonSurchargePercent > 0 ? (
+                <SummaryRow label={`Season surcharge (${seasonSurchargePercent}%)`} value={seasonAmount} />
+              ) : null}
+              <div className="border-t border-amber-200 pt-1">
+                <SummaryRow label="Cost + margin" value={supplierCost + marginAmount + seasonAmount} strong />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide">
+              <ShieldCheck size={13} aria-hidden /> Customer price
+            </p>
+            <div className="mt-2 space-y-1">
+              <SummaryRow label="Discount" value={-discount} />
+              <SummaryRow label="Taxable value" value={taxableBase} />
+              <SummaryRow label={`Tax (${taxPercent}%)`} value={taxAmount} />
+              <div className="border-t border-emerald-200 pt-1">
+                <SummaryRow label="Selling price" value={sellingPrice} strong />
+              </div>
+              <p className="text-xs">
+                Per person: <strong>{formatINR(perPerson)}</strong>
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -288,12 +463,18 @@ export function ItineraryBuilder({ itinerary }: { itinerary: ItineraryInput }) {
       <section className="card p-5">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-slate-900">Price breakdown</h2>
-          <span className="text-sm font-bold text-slate-900">Total: {formatINR(total)}</span>
+          <span className="text-sm font-bold text-slate-900">Selling: {formatINR(sellingPrice)}</span>
         </div>
+        <p className="mt-1 text-xs text-slate-500">
+          Cost is your supplier price (confidential). Selling rate is what the customer is charged.
+        </p>
 
         <div className="mt-4 space-y-2">
           {items.map((item, index) => (
-            <div key={index} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[130px_1fr_80px_110px_100px_40px]">
+            <div
+              key={index}
+              className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[110px_1fr_60px_90px_90px_80px_36px]"
+            >
               <select
                 value={item.type}
                 onChange={(event) => updateItem(index, { type: event.target.value })}
@@ -315,17 +496,27 @@ export function ItineraryBuilder({ itinerary }: { itinerary: ItineraryInput }) {
                 type="number"
                 min={1}
                 value={item.quantity}
-                onChange={(event) => updateItem(index, { quantity: Number(event.target.value) })}
+                onChange={(event) => updateItem(index, { quantity: Number(event.target.value) || 1 })}
                 className="input py-1.5 text-xs"
                 aria-label="Quantity"
               />
               <input
                 type="number"
                 min={0}
-                value={item.unitPrice}
-                onChange={(event) => updateItem(index, { unitPrice: Number(event.target.value) })}
+                value={item.cost}
+                onChange={(event) => updateItem(index, { cost: Number(event.target.value) || 0 })}
                 className="input py-1.5 text-xs"
-                aria-label="Unit price"
+                placeholder="Cost"
+                aria-label="Supplier cost"
+              />
+              <input
+                type="number"
+                min={0}
+                value={item.unitPrice}
+                onChange={(event) => updateItem(index, { unitPrice: Number(event.target.value) || 0 })}
+                className="input py-1.5 text-xs"
+                placeholder="Sell rate"
+                aria-label="Selling rate"
               />
               <span className="self-center text-xs font-semibold text-slate-700">
                 {formatINR((item.quantity || 0) * (item.unitPrice || 0))}
@@ -341,14 +532,19 @@ export function ItineraryBuilder({ itinerary }: { itinerary: ItineraryInput }) {
             </div>
           ))}
           {items.length === 0 ? (
-            <p className="text-sm text-slate-500">No price items yet. Add hotels, transport, meals and guide charges.</p>
+            <p className="text-sm text-slate-500">
+              No price items yet. Add hotels, transport, meals and guide charges.
+            </p>
           ) : null}
         </div>
 
         <button
           type="button"
           onClick={() =>
-            setItems((current) => [...current, { type: "HOTEL", description: "", quantity: 1, unitPrice: 0 }])
+            setItems((current) => [
+              ...current,
+              { type: "HOTEL", description: "", quantity: 1, cost: 0, unitPrice: 0 },
+            ])
           }
           className="btn-outline mt-3 px-3 py-2 text-xs"
         >

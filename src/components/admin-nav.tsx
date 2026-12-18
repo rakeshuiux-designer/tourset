@@ -12,6 +12,7 @@ import {
   Package,
   ReceiptText,
   Settings,
+  SlidersHorizontal,
   Star,
   Users,
   UsersRound,
@@ -29,6 +30,7 @@ const items = [
   { href: "/admin/vendors", label: "Vendors", icon: Building2 },
   { href: "/admin/complaints", label: "Complaints", icon: MessageSquareWarning },
   { href: "/admin/reviews", label: "Reviews", icon: Star },
+  { href: "/admin/pricing-rules", label: "Pricing rules", icon: SlidersHorizontal, adminOnly: true },
   { href: "/admin/team", label: "Team", icon: UsersRound, adminOnly: true },
   { href: "/admin/settings", label: "Settings", icon: Settings, adminOnly: true },
 ];

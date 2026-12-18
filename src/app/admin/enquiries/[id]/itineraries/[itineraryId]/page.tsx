@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Download, Star, Trash2 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDate, formatINR, humanize } from "@/lib/utils";
+import { DEFAULT_VEHICLE_RULES, seasonSurchargePercentFor, suggestVehicle } from "@/lib/pricing";
 import { StatusBadge } from "@/components/status-badge";
 import { ItineraryBuilder } from "@/components/admin/itinerary-builder";
 import { deleteItineraryAction, setFinalItineraryAction } from "../../../actions";
@@ -17,19 +18,37 @@ export default async function ItineraryBuilderPage({
 }) {
   const { id, itineraryId } = await params;
 
-  const itinerary = await prisma.itinerary.findFirst({
-    where: { id: itineraryId, enquiryId: id },
-    include: {
-      enquiry: {
-        select: { reference: true, name: true, destination: true, adults: true, children: true, travelDate: true },
+  const [itinerary, vehicleRules, seasons] = await Promise.all([
+    prisma.itinerary.findFirst({
+      where: { id: itineraryId, enquiryId: id },
+      include: {
+        enquiry: {
+          select: {
+            reference: true,
+            name: true,
+            destination: true,
+            adults: true,
+            children: true,
+            rooms: true,
+            travelDate: true,
+          },
+        },
+        days: { orderBy: { dayNumber: "asc" } },
+        items: { orderBy: { id: "asc" } },
+        booking: { select: { id: true, reference: true } },
       },
-      days: { orderBy: { dayNumber: "asc" } },
-      items: { orderBy: { id: "asc" } },
-      booking: { select: { id: true, reference: true } },
-    },
-  });
+    }),
+    prisma.vehicleRule.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
+    prisma.seasonSurcharge.findMany({ where: { active: true } }),
+  ]);
 
   if (!itinerary) notFound();
+
+  const rules = vehicleRules.length ? vehicleRules : DEFAULT_VEHICLE_RULES;
+  const pax = itinerary.enquiry.adults + itinerary.enquiry.children;
+  const suggestion = suggestVehicle(pax, rules);
+  const seasonPercent = seasonSurchargePercentFor(itinerary.enquiry.travelDate, seasons);
+  const vehicleOptions = Array.from(new Set(rules.filter((rule) => rule.active).map((rule) => rule.vehicleName)));
 
   return (
     <div className="space-y-6">
@@ -90,9 +109,10 @@ export default async function ItineraryBuilderPage({
       </div>
 
       <div className="rounded-lg bg-slate-100 px-4 py-3 text-xs text-slate-600">
-        Version <strong>{itinerary.versionName}</strong> · Status{" "}
-        <strong>{humanize(itinerary.status)}</strong> · Last updated{" "}
-        {formatDate(itinerary.updatedAt)} · PDF uses the company branding from Settings.
+        Quote <strong>{itinerary.quotationRef ?? "—"}</strong> · Version{" "}
+        <strong>{itinerary.versionName}</strong> · Status <strong>{humanize(itinerary.status)}</strong>{" "}
+        · Last updated {formatDate(itinerary.updatedAt)} · PDF uses the company branding from
+        Settings.
       </div>
 
       {itinerary.booking ? (
@@ -167,6 +187,14 @@ export default async function ItineraryBuilderPage({
           validUntil: itinerary.validUntil ? itinerary.validUntil.toISOString().slice(0, 10) : null,
           notes: itinerary.notes,
           terms: itinerary.terms,
+          marginType: itinerary.marginType,
+          marginValue: itinerary.marginValue,
+          discountAmount: itinerary.discountAmount,
+          taxPercent: itinerary.taxPercent,
+          vehicleType: itinerary.vehicleType,
+          paxAdults: itinerary.paxAdults,
+          paxChildren: itinerary.paxChildren,
+          rooms: itinerary.rooms,
           days: itinerary.days.map((day) => ({
             dayNumber: day.dayNumber,
             title: day.title,
@@ -185,9 +213,13 @@ export default async function ItineraryBuilderPage({
             type: item.type,
             description: item.description,
             quantity: item.quantity,
+            cost: item.cost,
             unitPrice: item.unitPrice,
           })),
         }}
+        vehicleOptions={vehicleOptions}
+        suggestedVehicle={suggestion.label}
+        seasonSurchargePercent={seasonPercent}
       />
     </div>
   );

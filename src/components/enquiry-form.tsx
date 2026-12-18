@@ -70,6 +70,12 @@ export function EnquiryForm({
           <input id="phone" name="phone" type="tel" required className="input" autoComplete="tel" />
         </div>
         <div>
+          <label htmlFor="whatsapp" className="label">
+            WhatsApp number
+          </label>
+          <input id="whatsapp" name="whatsapp" type="tel" className="input" autoComplete="tel" />
+        </div>
+        <div>
           <label htmlFor="email" className="label">
             Email *
           </label>
@@ -94,6 +100,12 @@ export function EnquiryForm({
           </label>
           <input id="travelDate" name="travelDate" type="date" className="input" />
         </div>
+        <div>
+          <label htmlFor="endDate" className="label">
+            Return date
+          </label>
+          <input id="endDate" name="endDate" type="date" className="input" />
+        </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label htmlFor="adults" className="label">
@@ -109,6 +121,26 @@ export function EnquiryForm({
           </div>
         </div>
         <div>
+          <label htmlFor="childrenAges" className="label">
+            Children ages
+          </label>
+          <input id="childrenAges" name="childrenAges" className="input" placeholder="e.g. 4, 8" />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="rooms" className="label">
+              Rooms
+            </label>
+            <input id="rooms" name="rooms" type="number" min={1} max={20} defaultValue={1} className="input" />
+          </div>
+          <div>
+            <label htmlFor="infants" className="label">
+              Infants
+            </label>
+            <input id="infants" name="infants" type="number" min={0} max={10} defaultValue={0} className="input" />
+          </div>
+        </div>
+        <div>
           <label htmlFor="budgetMin" className="label">
             Budget from (per person)
           </label>
@@ -119,6 +151,24 @@ export function EnquiryForm({
             Budget up to (per person)
           </label>
           <input id="budgetMax" name="budgetMax" inputMode="numeric" placeholder="₹ 40,000" className="input" />
+        </div>
+        <div>
+          <label htmlFor="totalBudget" className="label">
+            Total budget
+          </label>
+          <input id="totalBudget" name="totalBudget" inputMode="numeric" placeholder="₹ 1,00,000" className="input" />
+        </div>
+        <div>
+          <label htmlFor="pickupLocation" className="label">
+            Pickup location
+          </label>
+          <input id="pickupLocation" name="pickupLocation" className="input" placeholder="Airport / railway station" />
+        </div>
+        <div>
+          <label htmlFor="dropLocation" className="label">
+            Drop location
+          </label>
+          <input id="dropLocation" name="dropLocation" className="input" placeholder="Airport / railway station" />
         </div>
         <div>
           <label htmlFor="hotelPreference" className="label">
