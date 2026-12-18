@@ -169,6 +169,11 @@ model Itinerary {
   taxAmount    Int       @default(0)
   sellingPrice Int       @default(0)
   totalPrice   Int       @default(0)
+  customerStatus String  @default("PENDING") // PENDING | ACCEPTED | REJECTED | MODIFICATION_REQUESTED | COUNTEROFFERED
+  customerComment String?
+  counterofferAmount Int?
+  respondedAt  DateTime?
+  sentAt       DateTime?
   notes        String?
   terms        String?
   snapshot     String? // frozen pricing snapshot when accepted
@@ -181,6 +186,8 @@ model Itinerary {
   items     ItineraryItem[]
   booking   Booking?
   supplierQuotations SupplierQuotation[]
+  versions  QuotationVersion[]
+  messages  QuotationMessage[]
 
   @@index([enquiryId])
   @@index([createdById])
@@ -544,6 +551,36 @@ model RateLimitEntry {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+model QuotationVersion {
+  id           String   @id @default(cuid())
+  itineraryId  String
+  version      Int
+  sellingPrice Int
+  snapshot     String
+  note         String?
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+
+  @@unique([itineraryId, version])
+  @@index([itineraryId])
+}
+
+model QuotationMessage {
+  id           String   @id @default(cuid())
+  itineraryId  String
+  authorId     String?
+  authorRole   String // STAFF | CUSTOMER | SYSTEM
+  message      String
+  offeredAmount Int?
+  createdAt    DateTime @default(now())
+
+  itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+
+  @@index([itineraryId])
 }
 
 model AuditLog {

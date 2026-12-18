@@ -2,11 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Download, Star, Trash2 } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { formatDate, formatINR, humanize } from "@/lib/utils";
+import { formatDate, formatDateTime, formatINR, humanize } from "@/lib/utils";
 import { DEFAULT_VEHICLE_RULES, seasonSurchargePercentFor, suggestVehicle } from "@/lib/pricing";
 import { StatusBadge } from "@/components/status-badge";
 import { ItineraryBuilder } from "@/components/admin/itinerary-builder";
-import { addRateToItineraryAction, deleteItineraryAction, setFinalItineraryAction } from "../../../actions";
+import { addRateToItineraryAction, deleteItineraryAction, sendQuotationAction, setFinalItineraryAction } from "../../../actions";
 import { createBookingAction } from "@/app/admin/bookings/actions";
 
 export const metadata = { title: "Itinerary builder" };
@@ -36,6 +36,8 @@ export default async function ItineraryBuilderPage({
         days: { orderBy: { dayNumber: "asc" } },
         items: { orderBy: { id: "asc" } },
         booking: { select: { id: true, reference: true } },
+        versions: { orderBy: { version: "desc" } },
+        messages: { orderBy: { createdAt: "desc" } },
       },
     }),
     prisma.vehicleRule.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
@@ -120,6 +122,96 @@ export default async function ItineraryBuilderPage({
         · Last updated {formatDate(itinerary.updatedAt)} · PDF uses the company branding from
         Settings.
       </div>
+
+      {itinerary.status === "ACCEPTED" || itinerary.customerStatus === "ACCEPTED" ? (
+        <div className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Accepted by the customer{itinerary.respondedAt ? ` on ${formatDateTime(itinerary.respondedAt)}` : ""}.
+          This quotation is locked - create a new itinerary version for further changes.
+        </div>
+      ) : null}
+
+      <section className="card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-slate-900">Customer quotation</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={itinerary.customerStatus} />
+            {itinerary.sentAt ? (
+              <span className="text-xs text-slate-500">Sent {formatDateTime(itinerary.sentAt)}</span>
+            ) : null}
+          </div>
+        </div>
+
+        {itinerary.customerStatus !== "PENDING" && itinerary.customerStatus !== "ACCEPTED" ? (
+          <div className="mt-2 rounded-lg bg-slate-50 p-3 text-sm">
+            <p className="font-medium text-slate-800">
+              Customer response: {humanize(itinerary.customerStatus)}
+            </p>
+            {itinerary.customerComment ? (
+              <p className="text-slate-600">“{itinerary.customerComment}”</p>
+            ) : null}
+            {itinerary.counterofferAmount ? (
+              <p className="text-slate-600">Counteroffer: {formatINR(itinerary.counterofferAmount)}</p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {itinerary.status !== "ACCEPTED" && itinerary.customerStatus !== "ACCEPTED" ? (
+          <form action={sendQuotationAction} className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input type="hidden" name="id" value={itinerary.id} />
+            <input type="hidden" name="enquiryId" value={itinerary.enquiryId} />
+            <input name="note" className="input flex-1" placeholder="Note for this version (optional)" />
+            <button type="submit" className="btn-primary">
+              Send quotation{" "}
+              {itinerary.versions.length ? `v${itinerary.versions[0].version + 1}` : "v1"}
+            </button>
+          </form>
+        ) : null}
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Version history
+            </h3>
+            <ul className="mt-2 space-y-1 text-sm">
+              {itinerary.versions.length === 0 ? (
+                <li className="text-slate-500">Not sent yet.</li>
+              ) : (
+                itinerary.versions.map((version) => (
+                  <li key={version.id} className="flex justify-between gap-2 rounded border border-slate-200 px-2 py-1">
+                    <span>
+                      v{version.version}
+                      {version.note ? ` · ${version.note}` : ""}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {formatINR(version.sellingPrice)} · {formatDate(version.createdAt)}
+                    </span>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Negotiation messages
+            </h3>
+            <ul className="mt-2 space-y-1 text-sm">
+              {itinerary.messages.length === 0 ? (
+                <li className="text-slate-500">No messages yet.</li>
+              ) : (
+                itinerary.messages.map((message) => (
+                  <li key={message.id} className="rounded border border-slate-200 px-2 py-1">
+                    <p className="text-xs text-slate-500">
+                      {humanize(message.authorRole)} · {formatDateTime(message.createdAt)}
+                      {message.offeredAmount ? ` · ${formatINR(message.offeredAmount)}` : ""}
+                    </p>
+                    <p className="text-slate-700">{message.message}</p>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
+        </div>
+      </section>
 
       {itinerary.booking ? (
         <div className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm">

@@ -24,6 +24,8 @@ const styles: Record<string, string> = {
   REJECTED: "bg-red-100 text-red-700",
   RECEIVED: "bg-emerald-100 text-emerald-700",
   SELECTED: "bg-brand-50 text-brand-700",
+  MODIFICATION_REQUESTED: "bg-blue-100 text-blue-700",
+  COUNTEROFFERED: "bg-violet-100 text-violet-700",
   FAILED: "bg-red-100 text-red-700",
   REFUNDED: "bg-slate-200 text-slate-700",
   ACCEPTED: "bg-emerald-100 text-emerald-700",

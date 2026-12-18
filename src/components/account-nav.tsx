@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarCheck, CreditCard, LayoutDashboard, MessageSquareWarning, Star, UserRound } from "lucide-react";
+import { CalendarCheck, CreditCard, FileText, LayoutDashboard, MessageSquareWarning, Star, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/account", label: "Overview", icon: LayoutDashboard },
   { href: "/account/trips", label: "My trips", icon: CalendarCheck },
+  { href: "/account/quotations", label: "Quotations", icon: FileText },
   { href: "/account/invoices", label: "Invoices & payments", icon: CreditCard },
   { href: "/account/complaints", label: "Complaints", icon: MessageSquareWarning },
   { href: "/account/reviews", label: "Reviews", icon: Star },

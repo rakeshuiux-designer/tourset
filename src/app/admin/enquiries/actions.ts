@@ -13,6 +13,7 @@ import {
   seasonSurchargePercentFor,
   suggestVehicle,
 } from "@/lib/pricing";
+import { buildQuotationSnapshot } from "@/lib/quotation";
 
 export type ActionState = { error?: string; success?: string };
 
@@ -170,6 +171,9 @@ export async function saveItineraryAction(
 
   const existing = await prisma.itinerary.findFirst({ where: { id, enquiryId } });
   if (!existing) return { error: "Itinerary not found" };
+  if (existing.status === "ACCEPTED" || existing.customerStatus === "ACCEPTED") {
+    return { error: "This quotation was accepted by the customer and is locked. Create a new version instead." };
+  }
 
   const parsed = itinerarySchema.safeParse({
     title: formData.get("title"),
@@ -273,13 +277,17 @@ export async function addRateToItineraryAction(formData: FormData) {
   if (!itineraryId || !enquiryId || !rateId) return;
 
   const [itinerary, rate] = await Promise.all([
-    prisma.itinerary.findFirst({ where: { id: itineraryId, enquiryId }, select: { id: true } }),
+    prisma.itinerary.findFirst({
+      where: { id: itineraryId, enquiryId },
+      select: { id: true, status: true, customerStatus: true },
+    }),
     prisma.supplierRate.findUnique({
       where: { id: rateId },
       include: { vendor: { select: { name: true } } },
     }),
   ]);
   if (!itinerary || !rate || !rate.active) return;
+  if (itinerary.status === "ACCEPTED" || itinerary.customerStatus === "ACCEPTED") return;
 
   const typeMap: Record<string, string> = {
     HOTEL: "HOTEL",
@@ -332,7 +340,77 @@ export async function deleteItineraryAction(formData: FormData) {
   const enquiryId = String(formData.get("enquiryId") ?? "");
   if (!id || !enquiryId) return;
 
+  const itinerary = await prisma.itinerary.findFirst({ where: { id, enquiryId } });
+  if (itinerary?.status === "ACCEPTED" || itinerary?.customerStatus === "ACCEPTED") {
+    return;
+  }
+
   await prisma.itinerary.deleteMany({ where: { id, enquiryId } });
   revalidatePath(`/admin/enquiries/${enquiryId}`);
   redirect(`/admin/enquiries/${enquiryId}`);
+}
+
+export async function sendQuotationAction(formData: FormData) {
+  const user = await requireStaff();
+  const id = String(formData.get("id") ?? "");
+  const enquiryId = String(formData.get("enquiryId") ?? "");
+  if (!id || !enquiryId) return;
+
+  const itinerary = await prisma.itinerary.findFirst({
+    where: { id, enquiryId },
+    include: {
+      enquiry: { select: { travelDate: true } },
+      days: { orderBy: { dayNumber: "asc" } },
+      items: { orderBy: { id: "asc" } },
+      versions: { orderBy: { version: "desc" }, take: 1 },
+    },
+  });
+
+  if (!itinerary) return;
+  if (itinerary.status === "ACCEPTED" || itinerary.customerStatus === "ACCEPTED") return;
+  if (itinerary.items.length === 0) {
+    redirect(`/admin/enquiries/${enquiryId}/itineraries/${id}?error=${encodeURIComponent("Add at least one price item before sending.")}`);
+  }
+  if (itinerary.validUntil && itinerary.validUntil < new Date()) {
+    redirect(`/admin/enquiries/${enquiryId}/itineraries/${id}?error=${encodeURIComponent("The validity date is in the past. Update it before sending.")}`);
+  }
+
+  const version = (itinerary.versions[0]?.version ?? 0) + 1;
+  const snapshot = buildQuotationSnapshot(itinerary, { sentAt: new Date().toISOString() });
+
+  await prisma.$transaction([
+    prisma.quotationVersion.create({
+      data: {
+        itineraryId: itinerary.id,
+        version,
+        sellingPrice: itinerary.sellingPrice,
+        snapshot,
+        note: String(formData.get("note") ?? "") || null,
+        createdById: user.id,
+      },
+    }),
+    prisma.itinerary.update({
+      where: { id: itinerary.id },
+      data: {
+        status: "SENT",
+        sentAt: new Date(),
+        customerStatus: "PENDING",
+        customerComment: null,
+        counterofferAmount: null,
+        respondedAt: null,
+      },
+    }),
+    prisma.quotationMessage.create({
+      data: {
+        itineraryId: itinerary.id,
+        authorId: user.id,
+        authorRole: "STAFF",
+        message: `Quotation version ${version} sent to customer.`,
+      },
+    }),
+  ]);
+
+  revalidatePath(`/admin/enquiries/${enquiryId}`);
+  revalidatePath(`/admin/enquiries/${enquiryId}/itineraries/${id}`);
+  redirect(`/admin/enquiries/${enquiryId}/itineraries/${id}?sent=${version}`);
 }
