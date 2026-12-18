@@ -32,7 +32,7 @@ export default async function AdminBookingsPage({
           <h1 className="text-2xl font-bold text-slate-900">Bookings</h1>
           <p className="mt-1 text-sm text-slate-500">{bookings.length} shown</p>
         </div>
-        <div className="flex gap-2 text-xs">
+        <div className="flex flex-wrap gap-2 text-xs">
           {["", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map((value) => (
             <Link
               key={value || "ALL"}

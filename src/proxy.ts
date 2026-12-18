@@ -8,7 +8,6 @@ export async function proxy(request: NextRequest) {
 
   const isAdminArea = pathname.startsWith("/admin");
   const isAccountArea = pathname.startsWith("/account");
-  const isAuthPage = pathname === "/login" || pathname === "/register";
 
   if ((isAdminArea || isAccountArea) && !session) {
     const url = new URL("/login", request.url);
@@ -18,11 +17,6 @@ export async function proxy(request: NextRequest) {
 
   if (isAdminArea && session && session.role === "CUSTOMER") {
     return NextResponse.redirect(new URL("/account", request.url));
-  }
-
-  if (isAuthPage && session) {
-    const target = session.role === "CUSTOMER" ? "/account" : "/admin";
-    return NextResponse.redirect(new URL(target, request.url));
   }
 
   return NextResponse.next();
