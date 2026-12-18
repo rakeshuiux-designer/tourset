@@ -55,7 +55,7 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   const headerStore = await headers();
   const ip = headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   const limitKey = `login:${ip}:${parsed.data.email}`;
-  const limit = rateLimit(limitKey, 8, 15 * 60 * 1000);
+  const limit = await rateLimit(limitKey, 8, 15 * 60 * 1000);
   if (!limit.ok) {
     const minutes = Math.max(1, Math.ceil(limit.retryAfterMs / 60000));
     return { error: `Too many attempts. Please try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` };
@@ -67,7 +67,7 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
     return { error: "Invalid email or password." };
   }
 
-  resetRateLimit(limitKey);
+  await resetRateLimit(limitKey);
   await createSession(user);
   const fallback = user.role === "CUSTOMER" ? "/account" : "/admin";
   redirect(safeNext(formData.get("next"), fallback));
@@ -86,7 +86,7 @@ export async function registerAction(_prev: AuthState, formData: FormData): Prom
 
   const headerStore = await headers();
   const ip = headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  const limit = rateLimit(`register:${ip}`, 5, 60 * 60 * 1000);
+  const limit = await rateLimit(`register:${ip}`, 5, 60 * 60 * 1000);
   if (!limit.ok) {
     return { error: "Too many accounts created from this network. Try again later." };
   }

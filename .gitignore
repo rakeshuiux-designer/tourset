@@ -48,6 +48,7 @@ next-env.d.ts
 
 # local uploads
 /public/uploads/
+/.private-uploads/
 
 # android build artifacts
 /android/.gradle/

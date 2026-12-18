@@ -360,7 +360,7 @@ export default async function AdminEnquiryDetailPage({
                             ? quote.documents.map((document) => (
                                 <a
                                   key={document.id}
-                                  href={document.url}
+                                  href={`/admin/documents/${document.id}`}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="block text-brand-700 hover:underline"

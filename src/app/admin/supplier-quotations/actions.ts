@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdmin, requireStaff } from "@/lib/auth";
-import { saveDocument } from "@/lib/storage";
+import { readDocumentFile } from "@/lib/storage";
 
 const quotationSchema = z.object({
   enquiryId: z.string().min(1),
@@ -44,12 +44,12 @@ export async function createSupplierQuotationAction(formData: FormData) {
   }
 
   const data = parsed.data;
-  let document: { fileName: string; url: string } | null = null;
+  let document: { fileName: string; contentType: string; data: Uint8Array<ArrayBuffer> } | null = null;
   const file = formData.get("document");
   if (file instanceof File && file.size > 0) {
     try {
-      const url = await saveDocument(file, "supplier-documents");
-      document = { fileName: file.name, url };
+      const stored = await readDocumentFile(file);
+      document = { fileName: file.name, ...stored };
     } catch (error) {
       redirect(
         `/admin/enquiries/${enquiryId}?error=${encodeURIComponent(
@@ -89,7 +89,8 @@ export async function createSupplierQuotationAction(formData: FormData) {
                 {
                   type: "QUOTATION",
                   fileName: document.fileName,
-                  url: document.url,
+                  contentType: document.contentType,
+                  content: document.data,
                   uploadedById: user.id,
                 },
               ],

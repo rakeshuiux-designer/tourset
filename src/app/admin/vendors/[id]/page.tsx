@@ -13,14 +13,21 @@ import {
 
 export const metadata = { title: "Edit vendor" };
 
-export default async function EditVendorPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditVendorPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string; rate?: string }>;
+}) {
   const { id } = await params;
-  const [vendor, user] = await Promise.all([
+  const [vendor, user, query] = await Promise.all([
     prisma.vendor.findUnique({
       where: { id },
       include: { rates: { orderBy: [{ serviceType: "asc" }, { name: "asc" }] } },
     }),
     getCurrentUser(),
+    searchParams,
   ]);
   if (!vendor) notFound();
 
@@ -67,6 +74,12 @@ export default async function EditVendorPage({ params }: { params: Promise<{ id:
       />
 
       <section className="card overflow-hidden">
+        {query.error ? (
+          <p className="m-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{query.error}</p>
+        ) : null}
+        {query.rate ? (
+          <p className="m-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Rate saved.</p>
+        ) : null}
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="font-semibold text-slate-900">Rate card ({vendor.rates.length})</h2>
           <p className="mt-1 text-xs text-slate-500">
@@ -167,7 +180,9 @@ export default async function EditVendorPage({ params }: { params: Promise<{ id:
             <label htmlFor="unit" className="label">Unit</label>
             <select id="unit" name="unit" className="input" defaultValue="PER_NIGHT">
               {["PER_NIGHT", "PER_DAY", "PER_KM", "PER_PERSON", "PACKAGE"].map((value) => (
-                <option key={value}>{humanize(value)}</option>
+                <option key={value} value={value}>
+                  {humanize(value)}
+                </option>
               ))}
             </select>
           </div>

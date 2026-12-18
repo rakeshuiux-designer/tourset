@@ -18,19 +18,16 @@ const DOCUMENT_TYPES: Record<string, string> = {
   "image/webp": "webp",
 };
 
-async function saveFile(
-  file: File,
-  folder: string,
-  allowed: Record<string, string>,
-  maxBytes: number,
-) {
-  const extension = allowed[file.type];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+
+/** Stores an uploaded public image (package photos, logo) and returns its URL. */
+export async function saveImage(file: File, folder = "uploads") {
+  const extension = IMAGE_TYPES[file.type];
   if (!extension) {
-    throw new Error("Unsupported file type. Allowed: " + Object.keys(allowed).join(", "));
+    throw new Error("Only JPG, PNG, WebP or SVG images are allowed");
   }
-  if (file.size > maxBytes) {
-    throw new Error(`File must be ${Math.round(maxBytes / (1024 * 1024))} MB or smaller`);
-  }
+  if (file.size > MAX_IMAGE_BYTES) throw new Error("Image must be 5 MB or smaller");
 
   const filename = `${folder}/${crypto.randomUUID()}.${extension}`;
 
@@ -50,12 +47,20 @@ async function saveFile(
   return `/${filename}`;
 }
 
-/** Stores an uploaded image and returns its public URL. */
-export async function saveImage(file: File, folder = "uploads") {
-  return saveFile(file, folder, IMAGE_TYPES, 5 * 1024 * 1024);
-}
+/**
+ * Reads a confidential document (supplier quotation, confirmation, voucher)
+ * into memory for storage in the database. These files are never written to
+ * public storage; they are served only through the authenticated admin route.
+ */
+export async function readDocumentFile(file: File) {
+  const extension = DOCUMENT_TYPES[file.type];
+  if (!extension) {
+    throw new Error("Unsupported file type. Allowed: PDF, JPG, PNG, WebP");
+  }
+  if (file.size > MAX_DOCUMENT_BYTES) throw new Error("File must be 5 MB or smaller");
 
-/** Stores an uploaded document (PDF or image) and returns its public URL. */
-export async function saveDocument(file: File, folder = "documents") {
-  return saveFile(file, folder, DOCUMENT_TYPES, 5 * 1024 * 1024);
+  return {
+    data: new Uint8Array(await file.arrayBuffer()),
+    contentType: file.type,
+  };
 }

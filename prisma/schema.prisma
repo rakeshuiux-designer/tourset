@@ -522,7 +522,9 @@ model SupplierDocument {
   bookingId           String?
   type                String   @default("OTHER") // QUOTATION | CONFIRMATION | VOUCHER | INVOICE | OTHER
   fileName            String
-  url                 String
+  url                 String?
+  content             Bytes?
+  contentType         String?
   notes               String?
   uploadedById        String?
   createdAt           DateTime @default(now())
@@ -534,6 +536,14 @@ model SupplierDocument {
   @@index([vendorId])
   @@index([supplierQuotationId])
   @@index([bookingId])
+}
+
+model RateLimitEntry {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
 }
 
 model AuditLog {
