@@ -261,9 +261,9 @@ export function ItineraryDocument({
             </Text>
             {rooms.map((room, index) => (
               <Text key={index} style={styles.dayDesc}>
-                • {room.rooms} × {room.roomType} · {room.nights} night{room.nights === 1 ? "" : "s"}
-                {room.occupancy ? ` · ${room.occupancy} occupancy` : ""}
-                {room.mealPlan ? ` · Meal plan ${room.mealPlan}${room.mealIncluded ? " (included)" : ""}` : ""}
+                {`• ${room.rooms} × ${room.roomType} · ${room.nights} night${room.nights === 1 ? "" : "s"}${
+                  room.occupancy ? ` · ${room.occupancy} occupancy` : ""
+                }${room.mealPlan ? ` · Meal plan ${room.mealPlan}${room.mealIncluded ? " (included)" : ""}` : ""}`}
               </Text>
             ))}
           </View>
