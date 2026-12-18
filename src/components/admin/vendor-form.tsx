@@ -9,12 +9,20 @@ export type VendorInput = {
   id: string;
   name: string;
   type: string;
+  kind: string | null;
   contactName: string | null;
   phone: string | null;
+  whatsapp: string | null;
   email: string | null;
   address: string | null;
   city: string | null;
   state: string | null;
+  operatingStates: string | null;
+  operatingCities: string | null;
+  gstin: string | null;
+  paymentTerms: string | null;
+  cancellationTerms: string | null;
+  rating: number | null;
   notes: string | null;
   active: boolean;
 };
@@ -56,6 +64,15 @@ export function VendorForm({ vendor }: { vendor?: VendorInput }) {
           </select>
         </div>
         <div>
+          <label htmlFor="kind" className="label">Supplier category</label>
+          <select id="kind" name="kind" defaultValue={vendor?.kind ?? ""} className="input">
+            <option value="">Not specified</option>
+            {["DMC", "WHOLESALER", "HOTEL", "VEHICLE", "GUIDE", "RESTAURANT", "ACTIVITY"].map((kind) => (
+              <option key={kind}>{kind}</option>
+            ))}
+          </select>
+        </div>
+        <div>
           <label htmlFor="contactName" className="label">Contact person</label>
           <input id="contactName" name="contactName" defaultValue={vendor?.contactName ?? ""} className="input" />
         </div>
@@ -64,8 +81,28 @@ export function VendorForm({ vendor }: { vendor?: VendorInput }) {
           <input id="phone" name="phone" defaultValue={vendor?.phone ?? ""} className="input" />
         </div>
         <div>
+          <label htmlFor="whatsapp" className="label">WhatsApp</label>
+          <input id="whatsapp" name="whatsapp" defaultValue={vendor?.whatsapp ?? ""} className="input" />
+        </div>
+        <div>
           <label htmlFor="email" className="label">Email</label>
           <input id="email" name="email" type="email" defaultValue={vendor?.email ?? ""} className="input" />
+        </div>
+        <div>
+          <label htmlFor="gstin" className="label">GSTIN</label>
+          <input id="gstin" name="gstin" defaultValue={vendor?.gstin ?? ""} className="input" />
+        </div>
+        <div>
+          <label htmlFor="rating" className="label">Internal rating (1-5)</label>
+          <input
+            id="rating"
+            name="rating"
+            type="number"
+            min={1}
+            max={5}
+            defaultValue={vendor?.rating ?? ""}
+            className="input"
+          />
         </div>
         <div>
           <label htmlFor="city" className="label">City</label>
@@ -76,8 +113,24 @@ export function VendorForm({ vendor }: { vendor?: VendorInput }) {
           <input id="state" name="state" defaultValue={vendor?.state ?? ""} className="input" />
         </div>
         <div>
+          <label htmlFor="operatingStates" className="label">Operating states</label>
+          <input id="operatingStates" name="operatingStates" defaultValue={vendor?.operatingStates ?? ""} className="input" placeholder="Kerala, Tamil Nadu" />
+        </div>
+        <div>
+          <label htmlFor="operatingCities" className="label">Operating cities</label>
+          <input id="operatingCities" name="operatingCities" defaultValue={vendor?.operatingCities ?? ""} className="input" placeholder="Kochi, Munnar" />
+        </div>
+        <div className="sm:col-span-2">
           <label htmlFor="address" className="label">Address</label>
           <input id="address" name="address" defaultValue={vendor?.address ?? ""} className="input" />
+        </div>
+        <div>
+          <label htmlFor="paymentTerms" className="label">Payment terms</label>
+          <input id="paymentTerms" name="paymentTerms" defaultValue={vendor?.paymentTerms ?? ""} className="input" placeholder="50% advance, balance before travel" />
+        </div>
+        <div>
+          <label htmlFor="cancellationTerms" className="label">Cancellation terms</label>
+          <input id="cancellationTerms" name="cancellationTerms" defaultValue={vendor?.cancellationTerms ?? ""} className="input" />
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="notes" className="label">Notes / negotiated rates</label>

@@ -6,7 +6,7 @@ import { formatDate, formatINR, humanize } from "@/lib/utils";
 import { DEFAULT_VEHICLE_RULES, seasonSurchargePercentFor, suggestVehicle } from "@/lib/pricing";
 import { StatusBadge } from "@/components/status-badge";
 import { ItineraryBuilder } from "@/components/admin/itinerary-builder";
-import { deleteItineraryAction, setFinalItineraryAction } from "../../../actions";
+import { addRateToItineraryAction, deleteItineraryAction, setFinalItineraryAction } from "../../../actions";
 import { createBookingAction } from "@/app/admin/bookings/actions";
 
 export const metadata = { title: "Itinerary builder" };
@@ -18,7 +18,7 @@ export default async function ItineraryBuilderPage({
 }) {
   const { id, itineraryId } = await params;
 
-  const [itinerary, vehicleRules, seasons] = await Promise.all([
+  const [itinerary, vehicleRules, seasons, supplierRates] = await Promise.all([
     prisma.itinerary.findFirst({
       where: { id: itineraryId, enquiryId: id },
       include: {
@@ -40,6 +40,12 @@ export default async function ItineraryBuilderPage({
     }),
     prisma.vehicleRule.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     prisma.seasonSurcharge.findMany({ where: { active: true } }),
+    prisma.supplierRate.findMany({
+      where: { active: true },
+      include: { vendor: { select: { name: true } } },
+      orderBy: [{ serviceType: "asc" }, { name: "asc" }],
+      take: 300,
+    }),
   ]);
 
   if (!itinerary) notFound();
@@ -177,6 +183,32 @@ export default async function ItineraryBuilderPage({
           </form>
         </section>
       )}
+
+      <section className="card p-5">
+        <h2 className="font-semibold text-slate-900">Add from supplier rate card</h2>
+        {supplierRates.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">
+            No active supplier rates yet. Add them under Vendors → Rate card.
+          </p>
+        ) : (
+          <form action={addRateToItineraryAction} className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input type="hidden" name="itineraryId" value={itinerary.id} />
+            <input type="hidden" name="enquiryId" value={itinerary.enquiryId} />
+            <select name="rateId" className="input flex-1" aria-label="Supplier rate">
+              {supplierRates.map((rate) => (
+                <option key={rate.id} value={rate.id}>
+                  {rate.vendor.name} · {rate.name} · {formatINR(rate.rate)} ({humanize(rate.unit)})
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="btn-outline">Add cost item</button>
+          </form>
+        )}
+        <p className="mt-2 text-xs text-slate-500">
+          Adds a line to the price breakdown with the supplier cost filled in. Refresh after adding,
+          then adjust the selling rate.
+        </p>
+      </section>
 
       <ItineraryBuilder
         itinerary={{

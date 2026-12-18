@@ -2,12 +2,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileText, Plus, Star } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
 import { formatDate, formatDateTime, formatINR, humanize } from "@/lib/utils";
 import { StatusBadge } from "@/components/status-badge";
 import {
   createItineraryAction,
   updateEnquiryStatusAction,
 } from "../actions";
+import {
+  createSupplierQuotationAction,
+  deleteSupplierQuotationAction,
+  updateSupplierQuotationStatusAction,
+} from "@/app/admin/supplier-quotations/actions";
 import { ENQUIRY_STATUSES } from "@/lib/enquiry";
 
 export const metadata = { title: "Enquiry" };
@@ -18,25 +24,45 @@ export default async function AdminEnquiryDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const enquiry = await prisma.enquiry.findUnique({
-    where: { id },
-    include: {
-      package: { select: { title: true, slug: true } },
-      customer: { select: { id: true, name: true, email: true } },
-      assignedTo: { select: { name: true } },
-      itineraries: {
-        orderBy: { createdAt: "desc" },
-        include: {
-          _count: { select: { days: true, items: true } },
-          booking: { select: { id: true, reference: true } },
+  const [enquiry, vendors, currentUser] = await Promise.all([
+    prisma.enquiry.findUnique({
+      where: { id },
+      include: {
+        package: { select: { title: true, slug: true } },
+        customer: { select: { id: true, name: true, email: true } },
+        assignedTo: { select: { name: true } },
+        itineraries: {
+          orderBy: { createdAt: "desc" },
+          include: {
+            _count: { select: { days: true, items: true } },
+            booking: { select: { id: true, reference: true } },
+          },
+        },
+        bookings: { orderBy: { createdAt: "desc" } },
+        invoices: { orderBy: { issueDate: "desc" } },
+        supplierQuotations: {
+          orderBy: { totalAmount: "asc" },
+          include: {
+            vendor: { select: { name: true, kind: true } },
+            documents: true,
+          },
         },
       },
-      bookings: { orderBy: { createdAt: "desc" } },
-      invoices: { orderBy: { issueDate: "desc" } },
-    },
-  });
+    }),
+    prisma.vendor.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, kind: true, type: true },
+    }),
+    getCurrentUser(),
+  ]);
 
   if (!enquiry) notFound();
+
+  const lowestQuote =
+    enquiry.supplierQuotations.length > 0
+      ? Math.min(...enquiry.supplierQuotations.map((quote) => quote.totalAmount))
+      : null;
 
   return (
     <div className="space-y-6">
@@ -217,6 +243,165 @@ export default async function AdminEnquiryDetailPage({
               </div>
             </section>
           ) : null}
+
+          <section className="card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+              <div>
+                <h2 className="font-semibold text-slate-900">
+                  Supplier quotations ({enquiry.supplierQuotations.length})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  B2B quotes for this requirement. Internal only.
+                </p>
+              </div>
+              <details className="w-full sm:w-auto">
+                <summary className="btn-outline cursor-pointer list-none px-3 py-2 text-xs">
+                  <Plus size={13} className="mr-1 inline" aria-hidden /> Add supplier quote
+                </summary>
+                <form
+                  action={createSupplierQuotationAction}
+                  className="mt-3 grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-2"
+                >
+                  <input type="hidden" name="enquiryId" value={enquiry.id} />
+                  <div className="sm:col-span-2">
+                    <label htmlFor="quote-vendor" className="label">Supplier</label>
+                    <select id="quote-vendor" name="vendorId" required className="input" disabled={vendors.length === 0}>
+                      {vendors.map((vendor) => (
+                        <option key={vendor.id} value={vendor.id}>
+                          {vendor.name}
+                          {vendor.kind ? ` (${vendor.kind})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                    {vendors.length === 0 ? (
+                      <p className="mt-1 text-xs text-slate-500">
+                        Add a vendor first under Vendors.
+                      </p>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label htmlFor="quote-ref" className="label">Supplier reference</label>
+                    <input id="quote-ref" name="reference" className="input" />
+                  </div>
+                  <div>
+                    <label htmlFor="quote-amount" className="label">Total amount (₹)</label>
+                    <input id="quote-amount" name="totalAmount" type="number" min={0} required className="input" />
+                  </div>
+                  <div>
+                    <label htmlFor="quote-valid" className="label">Valid until</label>
+                    <input id="quote-valid" name="validUntil" type="date" className="input" />
+                  </div>
+                  <div>
+                    <label htmlFor="quote-item" className="label">Main item</label>
+                    <input id="quote-item" name="itemDescription" className="input" placeholder="Hotel + vehicle + guide" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="quote-doc" className="label">Quotation document (PDF / image)</label>
+                    <input
+                      id="quote-doc"
+                      name="document"
+                      type="file"
+                      accept="application/pdf,image/jpeg,image/png,image/webp"
+                      className="input file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-700"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="quote-notes" className="label">Notes</label>
+                    <input id="quote-notes" name="notes" className="input" />
+                  </div>
+                  <div className="sm:col-span-2 flex justify-end">
+                    <button
+                      type="submit"
+                      className="btn-primary px-3 py-2 text-xs"
+                      disabled={vendors.length === 0}
+                    >
+                      Save supplier quote
+                    </button>
+                  </div>
+                </form>
+              </details>
+            </div>
+
+            {enquiry.supplierQuotations.length === 0 ? (
+              <p className="p-6 text-sm text-slate-500">No supplier quotes yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="table-base">
+                  <thead>
+                    <tr>
+                      <th>Supplier</th>
+                      <th>Reference</th>
+                      <th>Amount</th>
+                      <th>Valid until</th>
+                      <th>Status</th>
+                      <th>Document</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {enquiry.supplierQuotations.map((quote) => (
+                      <tr key={quote.id}>
+                        <td className="font-medium text-slate-900">{quote.vendor.name}</td>
+                        <td className="text-xs">{quote.reference ?? "—"}</td>
+                        <td>
+                          <span className={quote.totalAmount === lowestQuote ? "font-bold text-emerald-700" : "font-medium"}>
+                            {formatINR(quote.totalAmount)}
+                          </span>
+                          {quote.totalAmount === lowestQuote ? (
+                            <span className="badge ml-1 bg-emerald-100 text-emerald-700">Lowest</span>
+                          ) : null}
+                        </td>
+                        <td className="text-xs">{formatDate(quote.validUntil)}</td>
+                        <td>
+                          <StatusBadge status={quote.status} />
+                        </td>
+                        <td className="text-xs">
+                          {quote.documents.length > 0
+                            ? quote.documents.map((document) => (
+                                <a
+                                  key={document.id}
+                                  href={document.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="block text-brand-700 hover:underline"
+                                >
+                                  {document.fileName}
+                                </a>
+                              ))
+                            : "—"}
+                        </td>
+                        <td>
+                          <div className="flex justify-end gap-1">
+                            {quote.status !== "SELECTED" ? (
+                              <form action={updateSupplierQuotationStatusAction}>
+                                <input type="hidden" name="id" value={quote.id} />
+                                <input type="hidden" name="status" value="SELECTED" />
+                                <button type="submit" className="btn-ghost px-2 py-1 text-xs">Select</button>
+                              </form>
+                            ) : null}
+                            {quote.status !== "REJECTED" ? (
+                              <form action={updateSupplierQuotationStatusAction}>
+                                <input type="hidden" name="id" value={quote.id} />
+                                <input type="hidden" name="status" value="REJECTED" />
+                                <button type="submit" className="btn-ghost px-2 py-1 text-xs">Reject</button>
+                              </form>
+                            ) : null}
+                            {currentUser?.role === "ADMIN" ? (
+                              <form action={deleteSupplierQuotationAction}>
+                                <input type="hidden" name="id" value={quote.id} />
+                                <input type="hidden" name="enquiryId" value={enquiry.id} />
+                                <button type="submit" className="btn-ghost px-2 py-1 text-xs text-red-600">Delete</button>
+                              </form>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </div>
 
         <aside className="space-y-6">

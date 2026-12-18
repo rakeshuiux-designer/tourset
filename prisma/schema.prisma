@@ -137,6 +137,7 @@ model Enquiry {
   itineraries Itinerary[]
   bookings    Booking[]
   invoices    Invoice[]
+  supplierQuotations SupplierQuotation[]
 
   @@index([status])
   @@index([customerId])
@@ -179,6 +180,7 @@ model Itinerary {
   days      ItineraryDay[]
   items     ItineraryItem[]
   booking   Booking?
+  supplierQuotations SupplierQuotation[]
 
   @@index([enquiryId])
   @@index([createdById])
@@ -193,10 +195,16 @@ model ItineraryItem {
   cost        Int    @default(0) // supplier cost per unit (internal only)
   unitPrice   Int    @default(0) // selling rate per unit
   amount      Int    @default(0)
+  vendorId       String?
+  supplierRateId String?
 
   itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  vendor    Vendor?       @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  supplierRate SupplierRate? @relation(fields: [supplierRateId], references: [id], onDelete: SetNull)
 
   @@index([itineraryId])
+  @@index([vendorId])
+  @@index([supplierRateId])
 }
 
 model ItineraryDay {
@@ -247,6 +255,7 @@ model Booking {
   payments  Payment[]
   complaints Complaint[]
   reviews   Review[]
+  supplierDocuments SupplierDocument[]
 
   @@index([customerId])
   @@index([enquiryId])
@@ -322,18 +331,32 @@ model Vendor {
   id          String   @id @default(cuid())
   name        String
   type        String // HOTEL | VEHICLE | GUIDE | OTHER
+  kind        String? // DMC | WHOLESALER | HOTEL | VEHICLE | GUIDE | RESTAURANT | ACTIVITY
   contactName String?
   phone       String?
+  whatsapp    String?
   email       String?
   address     String?
   city        String?
   state       String?
+  operatingStates String?
+  operatingCities String?
+  gstin       String?
+  paymentTerms String?
+  cancellationTerms String?
+  rating      Int?
   notes       String?
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  rates           SupplierRate[]
+  quotations      SupplierQuotation[]
+  documents       SupplierDocument[]
+  itineraryItems  ItineraryItem[]
+
   @@index([type])
+  @@index([kind])
 }
 
 model Complaint {
@@ -409,6 +432,108 @@ model SeasonSurcharge {
   surchargePercent Int
   active           Boolean  @default(true)
   createdAt        DateTime @default(now())
+}
+
+model SupplierRate {
+  id           String   @id @default(cuid())
+  vendorId     String
+  serviceType  String // HOTEL | VEHICLE | MEAL | GUIDE | ACTIVITY | PACKAGE | OTHER
+  name         String
+  destination  String?
+  category     String? // hotel star / vehicle class
+  unit         String   @default("PER_PERSON") // PER_NIGHT | PER_DAY | PER_KM | PER_PERSON | PACKAGE
+  rate         Int
+  season       String?
+  validFrom    DateTime?
+  validTo      DateTime?
+
+  // Hotel-specific
+  roomCategory String?
+  occupancy    String?
+  extraBedRate Int?
+  childRate    Int?
+  mealIncluded Boolean @default(false)
+
+  // Vehicle-specific
+  capacity        Int?
+  ac              Boolean @default(true)
+  perKmRate       Int?
+  driverAllowance Int?
+  tollParking     Int?
+  minKm           Int?
+  extraKmRate     Int?
+
+  inclusions String?
+  notes      String?
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  vendor         Vendor          @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  itineraryItems ItineraryItem[]
+
+  @@index([vendorId])
+  @@index([serviceType])
+}
+
+model SupplierQuotation {
+  id          String    @id @default(cuid())
+  reference   String?
+  vendorId    String
+  enquiryId   String?
+  itineraryId String?
+  totalAmount Int
+  validUntil  DateTime?
+  status      String    @default("RECEIVED") // RECEIVED | SELECTED | REJECTED | EXPIRED
+  notes       String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  vendor    Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  enquiry   Enquiry?  @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
+  itinerary Itinerary? @relation(fields: [itineraryId], references: [id], onDelete: SetNull)
+  items     SupplierQuotationItem[]
+  documents SupplierDocument[]
+
+  @@index([vendorId])
+  @@index([enquiryId])
+  @@index([itineraryId])
+}
+
+model SupplierQuotationItem {
+  id          String @id @default(cuid())
+  quotationId String
+  serviceType String?
+  description String
+  quantity    Int    @default(1)
+  rate        Int
+  amount      Int
+
+  quotation SupplierQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId])
+}
+
+model SupplierDocument {
+  id                  String   @id @default(cuid())
+  vendorId            String?
+  supplierQuotationId String?
+  bookingId           String?
+  type                String   @default("OTHER") // QUOTATION | CONFIRMATION | VOUCHER | INVOICE | OTHER
+  fileName            String
+  url                 String
+  notes               String?
+  uploadedById        String?
+  createdAt           DateTime @default(now())
+
+  vendor            Vendor?            @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  supplierQuotation SupplierQuotation? @relation(fields: [supplierQuotationId], references: [id], onDelete: SetNull)
+  booking           Booking?           @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([vendorId])
+  @@index([supplierQuotationId])
+  @@index([bookingId])
 }
 
 model AuditLog {

@@ -265,6 +265,49 @@ export async function saveItineraryAction(
   return { success: "Itinerary saved." };
 }
 
+export async function addRateToItineraryAction(formData: FormData) {
+  await requireStaff();
+  const itineraryId = String(formData.get("itineraryId") ?? "");
+  const enquiryId = String(formData.get("enquiryId") ?? "");
+  const rateId = String(formData.get("rateId") ?? "");
+  if (!itineraryId || !enquiryId || !rateId) return;
+
+  const [itinerary, rate] = await Promise.all([
+    prisma.itinerary.findFirst({ where: { id: itineraryId, enquiryId }, select: { id: true } }),
+    prisma.supplierRate.findUnique({
+      where: { id: rateId },
+      include: { vendor: { select: { name: true } } },
+    }),
+  ]);
+  if (!itinerary || !rate || !rate.active) return;
+
+  const typeMap: Record<string, string> = {
+    HOTEL: "HOTEL",
+    VEHICLE: "TRANSPORT",
+    MEAL: "MEAL",
+    GUIDE: "GUIDE",
+    ACTIVITY: "ACTIVITY",
+    PACKAGE: "OTHER",
+    OTHER: "OTHER",
+  };
+
+  await prisma.itineraryItem.create({
+    data: {
+      itineraryId,
+      type: typeMap[rate.serviceType] ?? "OTHER",
+      description: `${rate.vendor.name} - ${rate.name}`,
+      quantity: 1,
+      cost: rate.rate,
+      unitPrice: rate.rate,
+      amount: rate.rate,
+      vendorId: rate.vendorId,
+      supplierRateId: rate.id,
+    },
+  });
+
+  revalidatePath(`/admin/enquiries/${enquiryId}/itineraries/${itineraryId}`);
+}
+
 export async function setFinalItineraryAction(formData: FormData) {
   await requireStaff();
   const id = String(formData.get("id") ?? "");
